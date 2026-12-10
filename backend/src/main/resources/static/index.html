@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2937">
+  <title>Uni-RAG</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Uni-RAG</h1>
+    <select id="course" aria-label="Lehrveranstaltung">
+      <option value="">Alle Unterlagen</option>
+    </select>
+  </header>
+
+  <main id="chat" aria-live="polite">
+    <div class="hint">Stell eine Frage zu deinen Unterlagen, z. B.<br>
+      <button class="example">Wie habe ich in meiner Bachelorarbeit geprüft, ob die SHAP-Rangfolge stabil bleibt?</button>
+    </div>
+  </main>
+
+  <form id="login" hidden>
+    <label>Zugangscode <input id="token" type="password" autocomplete="current-password"></label>
+    <button>Speichern</button>
+  </form>
+
+  <form id="ask">
+    <textarea id="question" rows="1" placeholder="Frage stellen …" required></textarea>
+    <button id="send" aria-label="Senden">➤</button>
+  </form>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+// Uni-RAG Web-App (Handy + PC). Kein Framework, damit nichts gebaut werden muss.
+const $ = (s) => document.querySelector(s);
+const chat = $('#chat'), form = $('#ask'), q = $('#question'), send = $('#send');
+let token = localStorage.getItem('unirag-token') || '';
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', 'X-Access-Token': token, ...(opts.headers || {}) },
+  });
+  if (res.status === 401) { showLogin(); throw new Error('Zugangscode fehlt oder ist falsch.'); }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Fehler ${res.status}`);
+  return res.json();
+}
+
+function showLogin() { $('#login').hidden = false; form.hidden = true; $('#token').focus(); }
+$('#login').addEventListener('submit', (e) => {
+  e.preventDefault();
+  token = $('#token').value.trim();
+  localStorage.setItem('unirag-token', token);
+  $('#login').hidden = true; form.hidden = false;
+  loadCourses();
+});
+
+async function loadCourses() {
+  try {
+    const courses = await api('/api/courses');
+    const sel = $('#course');
+    sel.length = 1;
+    courses.forEach((c) => sel.add(new Option(c, c)));
+  } catch (_) { /* Login wird angezeigt */ }
+}
+
+function bubble(cls, text) {
+  const el = document.createElement('div');
+  el.className = `msg ${cls}`;
+  el.textContent = text;
+  chat.append(el);
+  chat.scrollTop = chat.scrollHeight;
+  return el;
+}
+
+function fileLink(s) {
+  const t = token ? `&t=${encodeURIComponent(token)}` : '';
+  return `/api/file?path=${encodeURIComponent(s.path)}${t}#page=${s.page}`;
+}
+
+function renderAnswer(el, data) {
+  el.classList.remove('typing');
+  if (!data.grounded) el.classList.add('nosource');
+  // [n] im Text zu Links auf die Quelle machen
+  el.textContent = '';
+  const byN = Object.fromEntries(data.sources.map((s) => [s.n, s]));
+  data.answer.split(/(\[\d+])/).forEach((part) => {
+    const m = part.match(/^\[(\d+)]$/);
+    if (m && byN[m[1]]) {
+      const a = document.createElement('a');
+      a.className = 'cite'; a.href = fileLink(byN[m[1]]); a.target = '_blank'; a.textContent = part;
+      a.title = `${byN[m[1]].file}, S. ${byN[m[1]].page}`;
+      el.append(a);
+    } else el.append(part);
+  });
+  if (data.grounded && data.sources.length) {
+    const box = document.createElement('div');
+    box.className = 'sources';
+    data.sources.filter((s) => s.cited).concat(data.sources.filter((s) => !s.cited)).forEach((s) => {
+      const a = document.createElement('a');
+      a.href = fileLink(s); a.target = '_blank';
+      a.className = s.cited ? 'cited' : 'uncited';
+      a.innerHTML = `<b>[${s.n}]</b> `;
+      a.append(`${s.file} · Seite ${s.page} · ${s.course}`);
+      const sm = document.createElement('small');
+      sm.textContent = `Ähnlichkeit ${s.score.toFixed(2)}${s.cited ? '' : ' · nicht zitiert'}`;
+      a.append(sm);
+      box.append(a);
+    });
+    el.append(box);
+  }
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const question = q.value.trim();
+  if (!question) return;
+  chat.querySelector('.hint')?.remove();
+  bubble('user', question);
+  q.value = ''; send.disabled = true;
+  const el = bubble('bot typing', 'Suche in deinen Unterlagen …');
+  try {
+    renderAnswer(el, await api('/api/ask', {
+      method: 'POST',
+      body: JSON.stringify({ question, course: $('#course').value || null }),
+    }));
+  } catch (err) {
+    el.classList.remove('typing'); el.textContent = `⚠ ${err.message}`;
+  } finally { send.disabled = false; q.focus(); }
+});
+
+q.addEventListener('keydown', (e) => {   // Enter = senden, Shift+Enter = neue Zeile (PC)
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+});
+chat.addEventListener('click', (e) => {
+  if (e.target.classList.contains('example')) { q.value = e.target.textContent; form.requestSubmit(); }
+});
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+loadCourses();
