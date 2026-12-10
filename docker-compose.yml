@@ -1,0 +1,16 @@
+# Lokale Infrastruktur: Vektordatenbank (und optional Ollama in Docker).
+# Start: docker compose up -d
+services:
+  pgvector:
+    image: pgvector/pgvector:pg17
+    container_name: unirag-pgvector
+    environment:
+      POSTGRES_DB: unirag
+      POSTGRES_USER: unirag
+      POSTGRES_PASSWORD: unirag
+    ports:
+      - "127.0.0.1:5432:5432"   # nur lokal erreichbar
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

@@ -1,0 +1,89 @@
+# ---------------------------------------------------------------
+# Uni-RAG Grundkonfiguration
+# Antwortmodell wählen über Profil:
+#   claude  -> Claude-API (braucht ANTHROPIC_API_KEY)   [Standard]
+#   local   -> alles lokal über Ollama
+# Start z. B.:  mvnw spring-boot:run -Dspring-boot.run.profiles=local
+# ---------------------------------------------------------------
+spring:
+  application:
+    name: uni-rag
+  profiles:
+    default: claude
+  datasource:
+    url: jdbc:postgresql://localhost:5432/unirag
+    username: unirag
+    password: unirag
+  ai:
+    model:
+      embedding: ollama          # Embeddings bleiben immer lokal
+    ollama:
+      base-url: http://localhost:11434
+      embedding:
+        options:
+          model: bge-m3          # mehrsprachig (DE/EN), 1024 Dimensionen
+    vectorstore:
+      pgvector:
+        initialize-schema: true
+        dimensions: 1024
+        distance-type: COSINE_DISTANCE
+        index-type: HNSW
+  servlet:
+    multipart:
+      enabled: false
+
+server:
+  # 0.0.0.0 = auch vom Handy im gleichen WLAN erreichbar.
+  # Nur mit gesetztem Zugangscode (unirag.access-token) so lassen!
+  address: 0.0.0.0
+  port: 8080
+
+unirag:
+  # Zugangscode für Web-App/API. Leer = kein Schutz (dann server.address auf 127.0.0.1 setzen).
+  access-token: ${UNIRAG_TOKEN:}
+  retrieval:
+    top-k: 6
+    # Treffer unter dieser Ähnlichkeit gelten als "kein Beleg"
+    min-similarity: 0.45
+  # Erster Umfang. Pfade auf deinem Laptop, beliebig erweiterbar.
+  base-dir: C:/Pfad/zu/deinen/Unterlagen
+  sources:
+    - path: Bachelor Expose/Bachelor_Thesis.pdf
+      course: Bachelorarbeit
+      semester: "6"
+    - path: 4. Semester/Machine_Learning/Lectures
+      course: Machine Learning
+      semester: "4"
+    - path: 4. Semester/Data Mining/slides
+      course: Data Mining
+      semester: "4"
+
+---
+spring:
+  config:
+    activate:
+      on-profile: claude
+  ai:
+    model:
+      chat: anthropic
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      chat:
+        options:
+          model: claude-sonnet-5-5
+          temperature: 0.1
+          max-tokens: 1200
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  ai:
+    model:
+      chat: ollama
+    ollama:
+      chat:
+        options:
+          model: qwen3:8b
+          temperature: 0.1
