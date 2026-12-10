@@ -1,0 +1,81 @@
+package unirag;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.ai.document.Document;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.yaml.snakeyaml.Yaml;
+
+import unirag.rag.RagService;
+
+/**
+ * Prüft gegen die echte, bereits importierte Datenbank:
+ *  1. Retrieval: liegt eine erwartete Seite unter den Top-k? (kostet keine LLM-Aufrufe)
+ *  2. Antworten: zitiert die Antwort eine erwartete Seite? Sagt sie bei unbelegbaren Fragen "kein Beleg"?
+ *
+ * Läuft nur mit laufender DB + Ollama und nach POST /api/ingest:
+ *   UNIRAG_EVAL=true mvnw test -Dtest=RetrievalEvalTest
+ * Mit UNIRAG_EVAL_LLM=true werden zusätzlich die Antworten geprüft (kostet API-Aufrufe).
+ */
+@SpringBootTest
+@EnabledIfEnvironmentVariable(named = "UNIRAG_EVAL", matches = "true")
+class RetrievalEvalTest {
+
+    @Autowired RagService rag;
+
+    @SuppressWarnings("unchecked")
+    private Map<String, List<Map<String, Object>>> load() throws Exception {
+        try (InputStream in = getClass().getResourceAsStream("/eval/questions.yml")) {
+            return new Yaml().load(in);
+        }
+    }
+
+    private static boolean matches(String file, int page, Map<String, Object> q) {
+        return file.equals(q.get("file")) && ((List<Integer>) q.get("pages")).contains(page);
+    }
+
+    @Test
+    void retrievalHitRate() throws Exception {
+        List<String> misses = new ArrayList<>();
+        var qs = load().get("answerable");
+        for (var q : qs) {
+            List<Document> hits = rag.retrieve((String) q.get("question"), null);
+            boolean hit = hits.stream().anyMatch(d -> matches(
+                    String.valueOf(d.getMetadata().get("file")),
+                    ((Number) d.getMetadata().get("page")).intValue(), q));
+            System.out.printf("%-28s %s  top: %s%n", q.get("id"), hit ? "TREFFER" : "FEHLT  ",
+                    hits.stream().limit(3).map(d -> d.getMetadata().get("file") + ":" + d.getMetadata().get("page")).toList());
+            if (!hit) misses.add((String) q.get("id"));
+        }
+        double rate = 1.0 - (double) misses.size() / qs.size();
+        System.out.printf("Hit@k = %.0f %%  (fehlend: %s)%n", rate * 100, misses);
+        assertThat(rate).as("Hit@k").isGreaterThanOrEqualTo(0.8);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "UNIRAG_EVAL_LLM", matches = "true")
+    void answersCiteSourcesAndRefuseWithoutEvidence() throws Exception {
+        var data = load();
+        for (var q : data.get("answerable")) {
+            RagService.Answer a = rag.ask((String) q.get("question"), null);
+            System.out.printf("%n[%s]%n%s%n", q.get("id"), a.answer());
+            assertThat(a.grounded()).as(q.get("id") + " belegt").isTrue();
+            assertThat(a.sources().stream().filter(RagService.SourceRef::cited)
+                    .anyMatch(s -> matches(s.file(), s.page(), q)))
+                    .as(q.get("id") + " zitiert erwartete Seite").isTrue();
+        }
+        for (var q : data.get("unanswerable")) {
+            RagService.Answer a = rag.ask((String) q.get("question"), null);
+            System.out.printf("%n[%s]%n%s%n", q.get("id"), a.answer());
+            assertThat(a.grounded()).as(q.get("id") + " muss 'kein Beleg' liefern").isFalse();
+        }
+    }
+}

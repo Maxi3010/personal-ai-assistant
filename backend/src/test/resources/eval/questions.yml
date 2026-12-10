@@ -1,0 +1,37 @@
+# Testfragen für Suche und Antworten.
+# pages = PDF-Seitenindex (wie im PDF-Viewer), NICHT die gedruckte Seitenzahl.
+# In der Bachelorarbeit ist die gedruckte Zahl meist um 1 kleiner (PDF-Seite 47 = gedruckt 46).
+# Seiten wurden am 10.12.2026 per Textsuche in den PDFs ermittelt – bitte bei Bedarf nachschärfen.
+
+answerable:
+  - id: thesis-shap-stability
+    question: Wie habe ich in meiner Bachelorarbeit geprüft, ob die SHAP-Rangfolge stabil bleibt?
+    file: Bachelor_Thesis.pdf
+    pages: [40, 41, 47, 48, 49, 50]
+  - id: thesis-stability-metrics
+    question: Welche drei Stabilitätsmetriken habe ich für die SHAP-Erklärungen verwendet?
+    file: Bachelor_Thesis.pdf
+    pages: [40, 41, 47]
+  - id: thesis-rocauc
+    question: Welchen ROC-AUC erreichte XGBoost im Vergleich zur logistischen Regression?
+    file: Bachelor_Thesis.pdf
+    pages: [41, 42, 56]
+  - id: ml-ensembles
+    question: What is the difference between Random Forest, AdaBoost and Gradient Boosting?
+    file: Lecture_04_Ensembling.pdf
+    pages: [16, 19, 20, 21, 22]
+  - id: ml-silhouette
+    question: Wie bewertet man mit der Silhouette-Methode die Qualität eines Clusterings?
+    file: Lecture_06_k-means.pdf
+    pages: [22, 24, 25, 26]
+  - id: dm-precision-recall
+    question: Wie sind Precision und Recall definiert?
+    file: L4-2metrics.pdf
+    pages: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+
+# Fragen, zu denen es in diesem Umfang KEINEN Beleg gibt -> erwartete Antwort: "kein Beleg"
+unanswerable:
+  - id: thesis-blockchain
+    question: Was sagt meine Bachelorarbeit über Blockchain?
+  - id: raft
+    question: Wie funktioniert die Leader-Election im Raft-Konsensalgorithmus?
