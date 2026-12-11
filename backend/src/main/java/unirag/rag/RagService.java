@@ -31,10 +31,12 @@ public class RagService {
             Regeln:
             1. Antworte ausschließlich auf Basis der nummerierten Quellen unten. Kein Allgemeinwissen ergänzen.
             2. Belege jede Aussage mit der Quellennummer in eckigen Klammern, z. B. [2].
-            3. Wenn die Quellen die Frage nicht ausreichend beantworten, antworte genau mit:
+            3. Beantworten die Quellen die Frage ganz oder teilweise, dann antworte mit dem, was sie hergeben,
+               und nenne kurz, was offen bleibt. Lieber eine teilweise belegte Antwort als gar keine.
+            4. Nur wenn keine Quelle zum Thema der Frage passt, antworte genau mit:
                "%s"
                und sonst nichts.
-            4. Antworte in der Sprache der Frage, knapp und präzise.
+            5. Antworte in der Sprache der Frage, knapp und präzise.
             """.formatted(NO_SOURCE);
 
     private static final Pattern CITATION = Pattern.compile("\\[(\\d+)]");
