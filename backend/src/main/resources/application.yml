@@ -1,15 +1,15 @@
 # ---------------------------------------------------------------
 # Uni-RAG Grundkonfiguration
 # Antwortmodell wählen über Profil:
-#   claude  -> Claude-API (braucht ANTHROPIC_API_KEY)   [Standard]
-#   local   -> alles lokal über Ollama
-# Start z. B.:  mvnw spring-boot:run -Dspring-boot.run.profiles=local
+#   local   -> alles lokal über Ollama                  [Standard]
+#   claude  -> Claude-API (braucht ANTHROPIC_API_KEY)
+# Start z. B.:  mvnw spring-boot:run -Dspring-boot.run.profiles=claude
 # ---------------------------------------------------------------
 spring:
   application:
     name: uni-rag
   profiles:
-    default: claude
+    default: local
   datasource:
     url: jdbc:postgresql://localhost:5432/unirag
     username: unirag
@@ -22,6 +22,7 @@ spring:
       embedding:
         options:
           model: bge-m3          # mehrsprachig (DE/EN), 1024 Dimensionen
+          keep-alive: 2m         # nach 2 Min. ohne Nutzung aus dem Speicher nehmen
     vectorstore:
       pgvector:
         initialize-schema: true
@@ -84,6 +85,10 @@ spring:
       chat: ollama
     ollama:
       chat:
+        # qwen3 "denkt" sonst lange vor jeder Antwort (auf CPU minutenlang); für RAG unnötig.
+        think: false
         options:
           model: qwen3:8b
+          num-ctx: 8192          # Reserve für lange Seiten; 4096/6144 waren nicht messbar schneller
+          keep-alive: 2m         # Modell nach 2 Min. ohne Frage aus dem Speicher nehmen
           temperature: 0.1

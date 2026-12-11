@@ -9,11 +9,11 @@ Ein Assistent für Maximilians Studienunterlagen. Er sucht zu einer Frage passen
 - 2026-12-10: Es wird eine App mit Frontend für Handy und PC gebaut. Im Backend laufen RAG und ein LLM.
 - 2026-12-10: Maximilian hat den Start der Umsetzung freigegeben („kannst gleich“).
 - 2026-12-10: Backend in Java mit Spring Boot und Spring AI, Vektor-DB PgVector.
+- 2026-12-10: Antwortmodell komplett lokal (Ollama qwen3:8b, Profil local)
 
 ## Vorläufig (Vorschlag von Claude, noch nicht bestätigt)
 
 - Embeddings lokal über Ollama `bge-m3`.
-- Antwortmodell per Profil umschaltbar: `claude` (Claude-API, Standard) oder `local` (Ollama `qwen3:8b`). **Offen:** Darf die Claude-API genutzt werden oder muss alles lokal bleiben?
 - Erster Umfang: Bachelorarbeit (PDF), 4. Semester Machine Learning (Lectures) und Data Mining (slides). **Offen:** Passen diese zwei Lehrveranstaltungen?
 - Frontend: responsive Web-App (PWA) direkt aus Spring Boot, am Handy über WLAN erreichbar und installierbar. Zugriff über Zugangscode (`UNIRAG_TOKEN`).
 
