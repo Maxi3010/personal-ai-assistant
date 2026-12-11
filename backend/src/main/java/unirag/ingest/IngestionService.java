@@ -89,7 +89,7 @@ public class IngestionService {
         List<Document> chunks = new ArrayList<>();
         int empty = 0;
         for (Document page : reader.get()) {
-            String text = page.getText() == null ? "" : page.getText().strip();
+            String text = normalizeWhitespace(page.getText());
             if (text.length() < MIN_CHARS) {
                 empty++;
                 continue;
@@ -110,6 +110,22 @@ public class IngestionService {
         }
         log.info("{}: {} Seiten importiert ({} leer)", relPath, chunks.size(), empty);
         return new int[] {chunks.size(), empty};
+    }
+
+    /**
+     * PDF-Text enthält oft lange Leerzeichenketten (Blocksatz, Spaltenlayout). Das kostet Tokens
+     * und verwirrt kleine Modelle: Leerraum innerhalb einer Zeile auf ein Leerzeichen kürzen,
+     * Zeilen trimmen, mehr als eine Leerzeile auf eine reduzieren.
+     */
+    public static String normalizeWhitespace(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return raw.replace('\u00A0', ' ')
+                .replaceAll("[ \\t\\x0B\\f]+", " ")
+                .replaceAll(" ?\\r?\\n ?", "\n")
+                .replaceAll("\\n{3,}", "\n\n")
+                .strip();
     }
 
     private static List<Path> listPdfs(Path root, List<String> errors) {
