@@ -46,18 +46,15 @@ unirag:
     top-k: 6
     # Treffer unter dieser Ähnlichkeit gelten als "kein Beleg"
     min-similarity: 0.45
-  # Erster Umfang. Pfade auf deinem Laptop, beliebig erweiterbar.
+  # Eigene Pfade, Quellen und Zugangscode gehören in backend/config/application-local.yml
+  # (von Git ignoriert, Vorlage: application-local.example.yml). Die Werte hier sind nur Beispiele.
+  # Formate: pdf (Seite), pptx (Folie), docx/txt/md/R/Rmd/py/java/sql/c/h/tex (Abschnitt), ipynb (Zellen).
+  # Werkzeug-/Build-Ordner (eclipse-*, node_modules, target, .git, ...) werden immer übersprungen.
   base-dir: C:/Pfad/zu/deinen/Unterlagen
   sources:
-    - path: Bachelor Expose/Bachelor_Thesis.pdf
-      course: Bachelorarbeit
-      semester: "6"
-    - path: 4. Semester/Machine_Learning/Lectures
-      course: Machine Learning
-      semester: "4"
-    - path: 4. Semester/Data Mining/slides
-      course: Data Mining
-      semester: "4"
+    # Semester = 1. Ordnerebene, Fach = 2. Ordnerebene (z. B. "4. Semester/Data Mining/...").
+    - path: .
+      auto-course: true
 
 ---
 spring:

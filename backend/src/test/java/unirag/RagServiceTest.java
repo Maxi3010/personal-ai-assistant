@@ -34,7 +34,7 @@ class RagServiceTest {
         when(builder.defaultSystem(anyString())).thenReturn(builder);
         when(builder.build()).thenReturn(client);
         var props = new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45), "/tmp",
-                List.of(new UniRagProperties.Source("x", "Machine Learning", "4")));
+                List.of(new UniRagProperties.Source("x", "Machine Learning", "4", false, List.of())));
         rag = new RagService(store, builder, props);
     }
 

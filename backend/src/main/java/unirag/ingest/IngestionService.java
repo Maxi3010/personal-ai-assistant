@@ -13,24 +13,21 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
-import org.springframework.ai.reader.pdf.config.PdfDocumentReaderConfig;
 import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Service;
 
 import unirag.UniRagProperties;
 
 /**
- * Liest die konfigurierten Unterlagen ein: eine PDF-Seite = ein Chunk.
- * Folien haben pro Seite wenig Text, darum ist "Seite" die natürliche Einheit
- * und liefert gleichzeitig eine exakte Quellenangabe.
+ * Liest die konfigurierten Unterlagen ein. Ein Chunk = eine zitierbare Stelle:
+ * PDF-Seite, Folie (pptx), Abschnitt (docx, Text, Code) oder Zellen (ipynb).
+ * Die Stelle ist gleichzeitig die Quellenangabe.
  */
 @Service
 public class IngestionService {
@@ -47,69 +44,83 @@ public class IngestionService {
         this.props = props;
     }
 
-    public record Report(int files, int pages, int skippedDuplicates, int skippedEmptyPages, List<String> errors) {}
+    /**
+     * Ergebnis eines Imports. {@code chunks} = zitierbare Stellen (Seiten, Folien, Abschnitte, Zellen).
+     * {@code skippedPdfTwins} = pptx/docx, neben denen eine gleichnamige PDF liegt (nur die PDF wird importiert).
+     */
+    public record Report(int files, Map<String, Integer> filesByType, int chunks, int skippedDuplicates,
+                         int skippedPdfTwins, int skippedEmptyChunks, List<String> errors, long seconds) {}
 
-    public Report ingestAll() {
-        Set<String> seenHashes = new HashSet<>();
-        int files = 0, pages = 0, dups = 0, empty = 0;
+    public synchronized Report ingestAll() {
+        long t0 = System.nanoTime();
         List<String> errors = new ArrayList<>();
+        List<SourceScanner.SourceFile> all = SourceScanner.list(props, errors);
+        log.info("Import gestartet: {} Dateien gefunden", all.size());
 
-        for (UniRagProperties.Source source : props.sources()) {
-            Path root = props.base().resolve(source.path()).normalize();
-            for (Path pdf : listPdfs(root, errors)) {
-                try {
-                    String hash = sha256(pdf);
-                    if (!seenHashes.add(hash)) {           // z. B. "clustering - Kopie.pdf"
-                        log.info("Duplikat übersprungen: {}", pdf);
-                        dups++;
-                        continue;
-                    }
-                    int[] counts = ingestPdf(pdf, hash, source);
-                    pages += counts[0];
-                    empty += counts[1];
-                    files++;
-                } catch (Exception e) {
-                    log.warn("Fehler bei {}: {}", pdf, e.getMessage());
-                    errors.add(props.base().relativize(pdf) + ": " + e.getMessage());
+        Set<String> seenHashes = new HashSet<>();
+        Map<String, Integer> byType = new TreeMap<>();
+        int files = 0, chunks = 0, dups = 0, twins = 0, empty = 0, i = 0;
+        for (SourceScanner.SourceFile sf : all) {
+            i++;
+            Path file = sf.file();
+            String rel = props.base().relativize(file).toString().replace('\\', '/');
+            try {
+                if (SourceScanner.hasPdfTwin(file)) {
+                    twins++;
+                    continue;
                 }
+                String hash = sha256(file);
+                if (!seenHashes.add(hash)) {           // z. B. "clustering - Kopie.pdf"
+                    log.info("[{}/{}] Duplikat übersprungen: {}", i, all.size(), rel);
+                    dups++;
+                    continue;
+                }
+                int[] counts = ingestFile(file, rel, hash, sf);
+                chunks += counts[0];
+                empty += counts[1];
+                files++;
+                byType.merge(DocumentExtractor.ext(file), 1, Integer::sum);
+                log.info("[{}/{}] {} ({}): {} Stellen", i, all.size(), rel, sf.course(), counts[0]);
+            } catch (Exception | LinkageError e) {
+                log.warn("[{}/{}] Fehler bei {}: {}", i, all.size(), rel, e.toString());
+                errors.add(rel + ": " + e.getMessage());
             }
         }
-        return new Report(files, pages, dups, empty, errors);
+        long seconds = (System.nanoTime() - t0) / 1_000_000_000L;
+        log.info("Import fertig in {} s: {} Dateien, {} Stellen, {} Fehler", seconds, files, chunks, errors.size());
+        return new Report(files, byType, chunks, dups, twins, empty, errors, seconds);
     }
 
-    /** @return {importierte Seiten, leere Seiten} */
-    private int[] ingestPdf(Path pdf, String docId, UniRagProperties.Source source) {
+    /** @return {importierte Stellen, leere Stellen} */
+    private int[] ingestFile(Path file, String relPath, String docId, SourceScanner.SourceFile sf) throws IOException {
         // Vorherige Version dieser Datei entfernen, damit Re-Import keine Dubletten erzeugt.
         vectorStore.delete("doc_id == '" + docId + "'");
 
-        var reader = new PagePdfDocumentReader(new FileSystemResource(pdf),
-                PdfDocumentReaderConfig.builder().withPagesPerDocument(1).build());
-
-        String relPath = props.base().relativize(pdf).toString().replace('\\', '/');
-        List<Document> chunks = new ArrayList<>();
+        List<Document> docs = new ArrayList<>();
         int empty = 0;
-        for (Document page : reader.get()) {
-            String text = normalizeWhitespace(page.getText());
+        for (DocumentExtractor.Chunk c : DocumentExtractor.extract(file)) {
+            String text = normalizeWhitespace(c.text());
             if (text.length() < MIN_CHARS) {
                 empty++;
                 continue;
             }
-            Object pageNo = page.getMetadata().getOrDefault(PagePdfDocumentReader.METADATA_START_PAGE_NUMBER, 0);
             Map<String, Object> meta = new HashMap<>();
             meta.put("doc_id", docId);
-            meta.put("file", pdf.getFileName().toString());
+            meta.put("file", file.getFileName().toString());
             meta.put("path", relPath);
-            meta.put("course", source.course());
-            meta.put("semester", source.semester());
-            meta.put("page", pageNo);
-            String id = UUID.nameUUIDFromBytes((docId + "#" + pageNo).getBytes(StandardCharsets.UTF_8)).toString();
-            chunks.add(Document.builder().id(id).text(text).metadata(meta).build());
+            meta.put("course", sf.course());
+            meta.put("semester", sf.semester() == null ? "" : sf.semester());
+            meta.put("unit", c.unit());
+            meta.put("page", c.number());
+            meta.put("page_end", c.numberEnd());
+            String id = UUID.nameUUIDFromBytes((docId + "#" + c.unit() + "#" + c.number())
+                    .getBytes(StandardCharsets.UTF_8)).toString();
+            docs.add(Document.builder().id(id).text(text).metadata(meta).build());
         }
-        for (int i = 0; i < chunks.size(); i += BATCH) {
-            vectorStore.add(chunks.subList(i, Math.min(i + BATCH, chunks.size())));
+        for (int i = 0; i < docs.size(); i += BATCH) {
+            vectorStore.add(docs.subList(i, Math.min(i + BATCH, docs.size())));
         }
-        log.info("{}: {} Seiten importiert ({} leer)", relPath, chunks.size(), empty);
-        return new int[] {chunks.size(), empty};
+        return new int[] {docs.size(), empty};
     }
 
     /**
@@ -121,30 +132,14 @@ public class IngestionService {
         if (raw == null) {
             return "";
         }
-        return raw.replace('\u00A0', ' ')
+        return raw
+                // Steuerzeichen (v. a. NUL aus manchen PDFs) lehnt PostgreSQL ab
+                .replaceAll("[\\x00-\\x08\\x0E-\\x1F\\x7F\\uFFFE\\uFFFF]", "")
+                .replace('\u00A0', ' ')
                 .replaceAll("[ \\t\\x0B\\f]+", " ")
                 .replaceAll(" ?\\r?\\n ?", "\n")
                 .replaceAll("\\n{3,}", "\n\n")
                 .strip();
-    }
-
-    private static List<Path> listPdfs(Path root, List<String> errors) {
-        if (Files.isRegularFile(root)) {
-            return List.of(root);
-        }
-        if (!Files.isDirectory(root)) {
-            errors.add("Nicht gefunden: " + root);
-            return List.of();
-        }
-        try (Stream<Path> walk = Files.walk(root)) {
-            return walk.filter(Files::isRegularFile)
-                    .filter(p -> p.getFileName().toString().toLowerCase().endsWith(".pdf"))
-                    .sorted()
-                    .toList();
-        } catch (IOException e) {
-            errors.add(root + ": " + e.getMessage());
-            return List.of();
-        }
     }
 
     private static String sha256(Path file) throws IOException {

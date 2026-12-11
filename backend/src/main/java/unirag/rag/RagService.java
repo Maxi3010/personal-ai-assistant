@@ -51,7 +51,8 @@ public class RagService {
         this.props = props;
     }
 
-    public record SourceRef(int n, String course, String file, String path, int page,
+    /** Eine Quelle. {@code unit} = Seite, Folie, Abschnitt oder Zelle; {@code page}..{@code pageEnd} die Stelle. */
+    public record SourceRef(int n, String course, String file, String path, String unit, int page, int pageEnd,
                             double score, boolean cited, String snippet) {}
 
     public record Answer(String answer, boolean grounded, List<SourceRef> sources) {}
@@ -81,9 +82,9 @@ public class RagService {
         StringBuilder context = new StringBuilder("Quellen:\n");
         for (int i = 0; i < hits.size(); i++) {
             Document d = hits.get(i);
-            context.append("\n[%d] %s, %s, Seite %s\n%s\n"
+            context.append("\n[%d] %s, %s, %s %s\n%s\n"
                     .formatted(i + 1, d.getMetadata().get("course"), d.getMetadata().get("file"),
-                            d.getMetadata().get("page"), d.getText()));
+                            unit(d), d.getMetadata().get("page"), d.getText()));
         }
 
         String answer = chatClient.prompt()
@@ -109,12 +110,19 @@ public class RagService {
                     String.valueOf(d.getMetadata().get("course")),
                     String.valueOf(d.getMetadata().get("file")),
                     String.valueOf(d.getMetadata().get("path")),
+                    unit(d),
                     toInt(d.getMetadata().get("page")),
+                    toInt(d.getMetadata().getOrDefault("page_end", d.getMetadata().get("page"))),
                     d.getScore() == null ? 0 : d.getScore(),
                     cited.contains(i + 1),
                     text.length() > 280 ? text.substring(0, 280) + "…" : text));
         }
         return new Answer(answer, grounded, refs);
+    }
+
+    private static String unit(Document d) {
+        Object u = d.getMetadata().get("unit");
+        return u == null ? "Seite" : u.toString();          // ältere Importe: nur PDF-Seiten
     }
 
     private static int toInt(Object o) {

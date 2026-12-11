@@ -17,6 +17,11 @@ class IngestionServiceTest {
     }
 
     @Test
+    void removesControlCharactersPostgresRejects() {
+        assertThat(IngestionService.normalizeWhitespace("Daten\u0000bank\u0007systeme")).isEqualTo("Datenbanksysteme");
+    }
+
+    @Test
     void nullBecomesEmpty() {
         assertThat(IngestionService.normalizeWhitespace(null)).isEmpty();
     }

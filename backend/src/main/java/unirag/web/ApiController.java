@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import unirag.UniRagProperties;
 import unirag.ingest.IngestionService;
+import unirag.ingest.SourceScanner;
 import unirag.rag.RagService;
 
 @RestController
@@ -69,9 +70,7 @@ public class ApiController {
         Path file = base.resolve(path).normalize();
         boolean allowed = file.startsWith(base)
                 && file.getFileName().toString().toLowerCase().endsWith(".pdf")
-                && props.sources().stream()
-                        .map(s -> base.resolve(s.path()).normalize())
-                        .anyMatch(file::startsWith)
+                && SourceScanner.isIncluded(props, file)       // nur Quellen, keine ausgeschlossenen Ordner
                 && Files.isRegularFile(file);
         if (!allowed) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();

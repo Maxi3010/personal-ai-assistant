@@ -60,11 +60,27 @@ function bubble(cls, text) {
   return el;
 }
 
+// Nur PDFs lassen sich im Browser an der richtigen Stelle öffnen.
+const isPdf = (s) => /\.pdf$/i.test(s.path);
+
 function fileLink(s) {
   const t = token ? `&t=${encodeURIComponent(token)}` : '';
   return `/api/file?path=${encodeURIComponent(s.path)}${t}#page=${s.page}`;
 }
 
+// "Seite 3", "Folie 12", "Abschnitt 2", "Zellen 4–9"
+function where(s) {
+  const unit = s.unit || 'Seite';
+  if (s.pageEnd && s.pageEnd !== s.page) return `${unit === 'Zelle' ? 'Zellen' : unit} ${s.page}–${s.pageEnd}`;
+  return `${unit} ${s.page}`;
+}
+
+// Link für PDFs, sonst ein nicht klickbares Element mit Dateiname + Stelle
+function sourceEl(s, tag) {
+  const el = document.createElement(isPdf(s) ? 'a' : tag);
+  if (isPdf(s)) { el.href = fileLink(s); el.target = '_blank'; }
+  return el;
+}
 
 function renderAnswer(el, data) {
   el.classList.remove('typing');
@@ -75,9 +91,9 @@ function renderAnswer(el, data) {
   data.answer.split(/(\[\d+])/).forEach((part) => {
     const m = part.match(/^\[(\d+)]$/);
     if (m && byN[m[1]]) {
-      const a = document.createElement('a');
-      a.className = 'cite'; a.href = fileLink(byN[m[1]]); a.target = '_blank'; a.textContent = part;
-      a.title = `${byN[m[1]].file}, S. ${byN[m[1]].page}`;
+      const a = sourceEl(byN[m[1]], 'span');
+      a.classList.add('cite'); a.textContent = part;
+      a.title = `${byN[m[1]].file}, ${where(byN[m[1]])}`;
       el.append(a);
     } else el.append(part);
   });
@@ -85,11 +101,10 @@ function renderAnswer(el, data) {
     const box = document.createElement('div');
     box.className = 'sources';
     data.sources.filter((s) => s.cited).concat(data.sources.filter((s) => !s.cited)).forEach((s) => {
-      const a = document.createElement('a');
-      a.href = fileLink(s); a.target = '_blank';
-      a.className = s.cited ? 'cited' : 'uncited';
+      const a = sourceEl(s, 'div');
+      a.className = `${s.cited ? 'cited' : 'uncited'}${isPdf(s) ? '' : ' nolink'}`;
       a.innerHTML = `<b>[${s.n}]</b> `;
-      a.append(`${s.file} · Seite ${s.page} · ${s.course}`);
+      a.append(`${s.file} · ${where(s)} · ${s.course}`);
       const sm = document.createElement('small');
       sm.textContent = `Ähnlichkeit ${s.score.toFixed(2)}${s.cited ? '' : ' · nicht zitiert'}`;
       a.append(sm);

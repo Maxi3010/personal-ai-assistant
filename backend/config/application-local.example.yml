@@ -1,0 +1,18 @@
+# Vorlage für deine lokalen Einstellungen.
+# Kopieren nach backend/config/application-local.yml (wird von Git ignoriert) und anpassen.
+# Spring Boot liest die Datei beim Start aus dem Ordner backend automatisch (Profil local).
+unirag:
+  # Zugangscode für Web-App und API
+  access-token: ein-langer-zugangscode
+  # Ordner mit deinen Unterlagen
+  base-dir: C:/Pfad/zu/deinen/Unterlagen
+  # Was importiert wird (ersetzt die Liste aus application.yml komplett)
+  sources:
+    # Eine Arbeit als eigenes Fach
+    - path: Abschlussarbeit
+      course: Bachelorarbeit
+      semester: "6"
+    # Alles andere: Semester = 1. Ordnerebene, Fach = 2. Ordnerebene
+    - path: .
+      auto-course: true
+      exclude: ["Abschlussarbeit", "Bewerbungen", "Zeugnisse"]
