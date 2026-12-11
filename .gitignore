@@ -3,3 +3,6 @@ target/
 *.iml
 .env
 backend/config/sources.local.yml
+
+# Lokaler Zugangscode
+backend/config/application-local.yml

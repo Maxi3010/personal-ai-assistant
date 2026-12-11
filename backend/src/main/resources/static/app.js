@@ -13,22 +13,42 @@ async function api(path, opts = {}) {
   return res.json();
 }
 
-function showLogin() { $('#login').hidden = false; form.hidden = true; $('#token').focus(); }
-$('#login').addEventListener('submit', (e) => {
+function showLogin(msg) {
+  $('#login').hidden = false; form.hidden = true;
+  const err = $('#login-error');
+  err.textContent = msg || ''; err.hidden = !msg;
+  $('#token').focus();
+}
+function showAsk() { $('#login').hidden = true; $('#login-error').hidden = true; form.hidden = false; }
+
+// "Speichern" prüft den Code sofort, statt erst bei der nächsten Frage zu scheitern.
+$('#login').addEventListener('submit', async (e) => {
   e.preventDefault();
-  token = $('#token').value.trim();
-  localStorage.setItem('unirag-token', token);
-  $('#login').hidden = true; form.hidden = false;
-  loadCourses();
+  const candidate = $('#token').value.trim();
+  if (!candidate) { showLogin('Bitte Zugangscode eingeben.'); return; }
+  token = candidate;
+  if (await loadCourses()) {
+    localStorage.setItem('unirag-token', token);
+    $('#token').value = '';
+    showAsk();
+  } else {
+    localStorage.removeItem('unirag-token');
+    showLogin('Zugangscode ist falsch.');
+  }
 });
 
+/** Lädt die Kurse; true = Zugangscode passt. */
 async function loadCourses() {
   try {
     const courses = await api('/api/courses');
     const sel = $('#course');
     sel.length = 1;
     courses.forEach((c) => sel.add(new Option(c, c)));
-  } catch (_) { /* Login wird angezeigt */ }
+    return true;
+  } catch (err) {
+    if (!$('#login').hidden && err.message !== 'Zugangscode fehlt oder ist falsch.') showLogin(err.message);
+    return false;
+  }
 }
 
 function bubble(cls, text) {
@@ -44,6 +64,7 @@ function fileLink(s) {
   const t = token ? `&t=${encodeURIComponent(token)}` : '';
   return `/api/file?path=${encodeURIComponent(s.path)}${t}#page=${s.page}`;
 }
+
 
 function renderAnswer(el, data) {
   el.classList.remove('typing');
@@ -104,4 +125,6 @@ chat.addEventListener('click', (e) => {
 });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-loadCourses();
+// Beim Start: gespeicherten Code prüfen, sonst gleich das Login zeigen.
+if (token) loadCourses().then((ok) => (ok ? showAsk() : showLogin('Gespeicherter Zugangscode passt nicht mehr.')));
+else showLogin();

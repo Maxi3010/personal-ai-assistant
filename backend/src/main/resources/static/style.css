@@ -34,3 +34,7 @@ textarea { flex: 1; resize: none; max-height: 9rem; }
 button { font: inherit; }
 #send, form#login button { background: var(--accent); color: #fff; border: 0; border-radius: .5rem; padding: 0 1rem; cursor: pointer; }
 #send:disabled { opacity: .5; }
+
+/* hidden-Attribut muss display:flex der Formulare schlagen */
+[hidden] { display: none !important; }
+.login-error { color: #dc2626; font-size: .85rem; align-self: center; }
