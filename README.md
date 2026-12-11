@@ -2,18 +2,36 @@
 
 Fragen an die eigenen Studienunterlagen stellen, Antworten mit Dokument und Seite. Läuft am PC und im Handy-Browser (als App installierbar).
 
+```mermaid
+flowchart LR
+    subgraph Laptop["Dein Laptop"]
+        direction LR
+        UI["Handy / PC<br/>Web-App (PWA)"]
+        API["Spring Boot<br/>/api/ask · Zugangscode"]
+        RAG["RagService<br/>Top-6-Suche · Schwelle"]
+        ING["IngestionService<br/>/api/ingest"]
+        DOCS[("Unterlagen<br/>PDF · pptx · docx · ipynb · Code")]
+        EMB["Ollama · bge-m3<br/>Text → Vektor"]
+        DB[("PgVector<br/>Docker")]
+        LLM["Ollama · qwen3:8b<br/>Profil local (Standard)"]
+    end
+    CLAUDE["Claude-API<br/>Profil claude (optional)"]
+
+    UI -- Frage --> API --> RAG
+    RAG -- Frage einbetten --> EMB
+    RAG -- ähnlichste Stellen --> DB
+    RAG -- "Stellen + Frage" --> LLM
+    RAG -. optional .-> CLAUDE
+    RAG -- "nichts passt: kein Beleg" --> API
+    API -- "Antwort mit [n] + Quellen" --> UI
+    DOCS --> ING -- "1 Seite / Folie / Abschnitt = 1 Chunk" --> EMB -- "Vektor + Fach, Datei, Stelle" --> DB
 ```
- Handy / PC (Browser, PWA)
-          │  HTTPS/HTTP im WLAN, Zugangscode
-          ▼
- Spring Boot (backend/) ── /api/ask ──► RagService
-          │                               │ 1. Suche: Top-6 Seiten (PgVector)
-          │                               │ 2. Keine Seite ähnlich genug → "kein Beleg", kein LLM-Aufruf
-          │                               │ 3. Sonst: LLM antwortet nur aus den Seiten, mit [n]-Zitaten
-          ▼                               ▼
- IngestionService (/api/ingest)     Antwortmodell: Claude-API (Profil claude) oder Ollama (Profil local)
-   PDF → 1 Seite = 1 Chunk → Embedding (Ollama bge-m3, lokal) → PgVector (Docker)
-```
+
+So läuft eine Frage:
+
+1. **Suche:** Die Frage wird mit bge-m3 in einen Vektor umgewandelt, PgVector liefert die 6 ähnlichsten Stellen (Seiten, Folien, Abschnitte).
+2. **Schwelle:** Ist keine Stelle ähnlich genug, antwortet die App „kein Beleg“, ohne das Sprachmodell zu fragen.
+3. **Antwort:** Sonst antwortet das Modell nur aus diesen Stellen und belegt jede Aussage mit [n]. Jede Nummer verweist auf Datei und Stelle, PDFs lassen sich direkt an der Seite öffnen.
 
 ## Einmalig einrichten (Windows)
 
