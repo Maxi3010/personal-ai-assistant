@@ -106,7 +106,8 @@ function renderAnswer(el, data) {
       a.innerHTML = `<b>[${s.n}]</b> `;
       a.append(`${s.file} · ${where(s)} · ${s.course}`);
       const sm = document.createElement('small');
-      sm.textContent = `Ähnlichkeit ${s.score.toFixed(2)}${s.cited ? '' : ' · nicht zitiert'}`;
+      const how = s.score > 0 ? `Ähnlichkeit ${s.score.toFixed(2)}` : 'gefunden über Suchbegriffe';
+      sm.textContent = `${how}${s.cited ? '' : ' · nicht zitiert'}`;
       a.append(sm);
       box.append(a);
     });
