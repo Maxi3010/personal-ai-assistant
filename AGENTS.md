@@ -30,6 +30,7 @@ Ein Assistent für Maximilians Studienunterlagen. Er sucht zu einer Frage passen
 - pptx/docx neben einer gleichnamigen PDF werden übersprungen (PDF hat zitierbare Seiten).
 - Manche PDFs enthalten NUL-Zeichen, die PostgreSQL ablehnt: werden beim Import entfernt.
 - Eigene Pfade, Quellen und Zugangscode stehen in `backend/config/application-local.yml` (nicht im Repo).
+- 2026-12-13 Hybrid-Suche: Vektorsuche + Postgres-Volltext (Konfiguration `english`, auf Maximilians Wunsch), gemischt per Reciprocal Rank Fusion (k = 60). Ohne Vektor-Treffer zählen nur Stellen, die alle Suchbegriffe enthalten. GIN-Index `vector_store_content_fts` wird beim Start angelegt, kein Neuimport nötig. Idee aus VakaruGIT/personal-ai.
 - Mit GPU (RTX 3060, 6 GB) ca. 20–70 s pro Antwort; qwen3 mit `think: false`. Ollama-Server über die Ollama-App starten, nicht selbst per `ollama serve` aus einer Sitzung (sah die GPU nicht).
 
 ## Besprochener Stand (ursprünglich)

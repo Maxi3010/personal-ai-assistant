@@ -8,7 +8,7 @@ flowchart LR
         direction LR
         UI["Handy / PC<br/>Web-App (PWA)"]
         API["Spring Boot<br/>/api/ask · Zugangscode"]
-        RAG["RagService<br/>Top-6-Suche · Schwelle"]
+        RAG["RagService<br/>Vektor- + Wortsuche · Top 6"]
         ING["IngestionService<br/>/api/ingest"]
         DOCS[("Unterlagen<br/>PDF · pptx · docx · ipynb · Code")]
         EMB["Ollama · bge-m3<br/>Text → Vektor"]
@@ -29,7 +29,7 @@ flowchart LR
 
 So läuft eine Frage:
 
-1. **Suche:** Die Frage wird mit bge-m3 in einen Vektor umgewandelt, PgVector liefert die 6 ähnlichsten Stellen (Seiten, Folien, Abschnitte).
+1. **Suche:** Die Frage wird mit bge-m3 in einen Vektor umgewandelt, PgVector liefert die ähnlichsten Stellen (Seiten, Folien, Abschnitte). Parallel sucht die Postgres-Volltextsuche nach den exakten Begriffen der Frage (englische Textkonfiguration), damit Fachwörter und Abkürzungen gefunden werden, an denen die Vektoren vorbeigehen. Beide Listen werden per Reciprocal Rank Fusion zu den besten 6 Stellen zusammengeführt. Ausschalten mit `unirag.retrieval.hybrid: false`.
 2. **Schwelle:** Ist keine Stelle ähnlich genug, antwortet die App „kein Beleg“, ohne das Sprachmodell zu fragen.
 3. **Antwort:** Sonst antwortet das Modell nur aus diesen Stellen und belegt jede Aussage mit [n]. Jede Nummer verweist auf Datei und Stelle, PDFs lassen sich direkt an der Seite öffnen.
 
@@ -81,4 +81,4 @@ Testfragen mit erwarteten Seiten: `backend/src/test/resources/eval/questions.yml
 
 ## Noch nicht drin
 
-pptx/ipynb/R-Import, Chat-Verlauf, Zugriff von unterwegs (außerhalb WLAN, z. B. über Tailscale), Hybrid-Suche mit Stichworten.
+pptx/ipynb/R-Import, Chat-Verlauf, Zugriff von unterwegs (außerhalb WLAN, z. B. über Tailscale).
