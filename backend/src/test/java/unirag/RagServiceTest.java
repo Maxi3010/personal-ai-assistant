@@ -2,6 +2,7 @@ package unirag;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
@@ -19,12 +20,14 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 
+import unirag.rag.KeywordSearch;
 import unirag.rag.RagService;
 
 /** Schnelle Tests ohne DB/LLM: Quellenlogik und "kein Beleg"-Pfad. */
 class RagServiceTest {
 
     VectorStore store = mock(VectorStore.class);
+    KeywordSearch keywords = mock(KeywordSearch.class);
     ChatClient client = mock(ChatClient.class, RETURNS_DEEP_STUBS);
     RagService rag;
 
@@ -33,13 +36,16 @@ class RagServiceTest {
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.defaultSystem(anyString())).thenReturn(builder);
         when(builder.build()).thenReturn(client);
-        var props = new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45), "/tmp",
+        rag = new RagService(store, keywords, builder, props(true));
+    }
+
+    private static UniRagProperties props(boolean hybrid) {
+        return new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45, hybrid), "/tmp",
                 List.of(new UniRagProperties.Source("x", "Machine Learning", "4", false, List.of())));
-        rag = new RagService(store, builder, props);
     }
 
     private static Document page(String file, int page, double score) {
-        return Document.builder().text("Inhalt " + file + " " + page).score(score)
+        return Document.builder().id(file + "#" + page).text("Inhalt " + file + " " + page).score(score)
                 .metadata(Map.of("file", file, "page", page, "course", "Machine Learning", "path", "x/" + file))
                 .build();
     }
@@ -75,5 +81,59 @@ class RagServiceTest {
     void unknownCourseIsRejected() {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> rag.retrieve("x", "Hacking"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static KeywordSearch.Hit word(String file, int page, boolean allTerms) {
+        return new KeywordSearch.Hit(Document.builder().id(file + "#" + page).text("Inhalt")
+                .metadata(Map.of("file", file, "page", page, "course", "Machine Learning", "path", "x/" + file))
+                .build(), allTerms);
+    }
+
+    private static List<String> ids(List<Document> docs) {
+        return docs.stream().map(Document::getId).toList();
+    }
+
+    @Test
+    void keywordHitsAreMergedWithVectorHits() {
+        when(store.similaritySearch(any(SearchRequest.class)))
+                .thenReturn(List.of(page("A.pdf", 1, 0.8), page("B.pdf", 2, 0.7)));
+        when(keywords.search(anyString(), any(), anyInt()))
+                .thenReturn(List.of(word("B.pdf", 2, true), word("C.pdf", 5, false)));
+        // B steht in beiden Listen und landet vorne, C kommt nur über die Wortsuche dazu.
+        assertThat(ids(rag.retrieve("Apriori", null))).containsExactly("B.pdf#2", "A.pdf#1", "C.pdf#5");
+    }
+
+    @Test
+    void withoutVectorHitsOnlyFullKeywordMatchesCount() {
+        when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+        when(keywords.search(anyString(), any(), anyInt()))
+                .thenReturn(List.of(word("A.pdf", 1, false), word("B.pdf", 2, true)));
+        assertThat(ids(rag.retrieve("SHAP Rangfolge", null))).containsExactly("B.pdf#2");
+    }
+
+    @Test
+    void onlyPartialKeywordMatchesMeanNoSource() {
+        when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+        when(keywords.search(anyString(), any(), anyInt())).thenReturn(List.of(word("A.pdf", 1, false)));
+        assertThat(rag.ask("Was sagt meine Thesis zu Blockchain?", null).answer()).isEqualTo(RagService.NO_SOURCE);
+        verify(client, never()).prompt();
+    }
+
+    @Test
+    void hybridOffUsesVectorSearchOnly() {
+        ChatClient.Builder builder = mock(ChatClient.Builder.class);
+        when(builder.defaultSystem(anyString())).thenReturn(builder);
+        when(builder.build()).thenReturn(client);
+        var vectorOnly = new RagService(store, keywords, builder, props(false));
+        when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(page("A.pdf", 1, 0.8)));
+        assertThat(ids(vectorOnly.retrieve("x", null))).containsExactly("A.pdf#1");
+        verify(keywords, never()).search(anyString(), any(), anyInt());
+    }
+
+    @Test
+    void courseFilterIsPassedToKeywordSearch() {
+        when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+        rag.retrieve("x", "Machine Learning");
+        verify(keywords).search("x", "Machine Learning", 12);
     }
 }

@@ -2,7 +2,9 @@ package unirag.rag;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -41,12 +43,18 @@ public class RagService {
 
     private static final Pattern CITATION = Pattern.compile("\\[(\\d+)]");
 
+    /** Üblicher Dämpfungswert der Reciprocal Rank Fusion. */
+    static final int RRF_K = 60;
+
     private final VectorStore vectorStore;
+    private final KeywordSearch keywordSearch;
     private final ChatClient chatClient;
     private final UniRagProperties props;
 
-    public RagService(VectorStore vectorStore, ChatClient.Builder chatClientBuilder, UniRagProperties props) {
+    public RagService(VectorStore vectorStore, KeywordSearch keywordSearch,
+                      ChatClient.Builder chatClientBuilder, UniRagProperties props) {
         this.vectorStore = vectorStore;
+        this.keywordSearch = keywordSearch;
         this.chatClient = chatClientBuilder.defaultSystem(SYSTEM_PROMPT).build();
         this.props = props;
     }
@@ -57,19 +65,61 @@ public class RagService {
 
     public record Answer(String answer, boolean grounded, List<SourceRef> sources) {}
 
-    /** Nur die Suche – für den Eval-Test (Trefferquote ohne LLM-Kosten). */
+    /**
+     * Nur die Suche – auch für den Eval-Test (Trefferquote ohne LLM-Kosten).
+     * Vektorsuche (Bedeutung) plus Wortsuche (exakte Begriffe), per Reciprocal Rank Fusion gemischt.
+     */
     public List<Document> retrieve(String question, String course) {
-        var req = SearchRequest.builder()
-                .query(question)
-                .topK(props.retrieval().topK())
-                .similarityThreshold(props.retrieval().minSimilarity());
+        int topK = props.retrieval().topK();
+        boolean hybrid = props.retrieval().hybrid();
+        String filter = null;
         if (course != null && !course.isBlank()) {
             if (!props.courses().contains(course)) {
                 throw new IllegalArgumentException("Unbekannte Lehrveranstaltung: " + course);
             }
-            req.filterExpression("course == '" + course.replace("'", "") + "'");
+            filter = "course == '" + course.replace("'", "") + "'";
         }
-        return vectorStore.similaritySearch(req.build());
+        var req = SearchRequest.builder()
+                .query(question)
+                .topK(hybrid ? topK * 2 : topK)
+                .similarityThreshold(props.retrieval().minSimilarity());
+        if (filter != null) {
+            req.filterExpression(filter);
+        }
+        List<Document> byMeaning = vectorStore.similaritySearch(req.build());
+        if (!hybrid) {
+            return byMeaning;
+        }
+
+        List<KeywordSearch.Hit> keywordHits = keywordSearch.search(question, filter == null ? null : course, topK * 2);
+        // Ohne Vektor-Treffer zählen nur Stellen, die alle Suchbegriffe enthalten.
+        // Sonst würde ein einzelnes häufiges Wort jede Frage "belegen".
+        List<Document> byWords = keywordHits.stream()
+                .filter(h -> !byMeaning.isEmpty() || h.allTerms())
+                .map(KeywordSearch.Hit::document)
+                .toList();
+        return fuse(byMeaning, byWords, topK);
+    }
+
+    /**
+     * Reciprocal Rank Fusion: jede Liste gibt 1/(60 + Rang), Summen entscheiden.
+     * Bei Dubletten bleibt das Dokument aus der Vektorsuche (es trägt die Ähnlichkeit).
+     */
+    static List<Document> fuse(List<Document> byMeaning, List<Document> byWords, int limit) {
+        Map<String, Document> docs = new LinkedHashMap<>();
+        Map<String, Double> score = new LinkedHashMap<>();
+        for (List<Document> list : List.of(byMeaning, byWords)) {
+            for (int rank = 0; rank < list.size(); rank++) {
+                Document d = list.get(rank);
+                docs.putIfAbsent(d.getId(), d);
+                score.merge(d.getId(), 1.0 / (RRF_K + rank + 1), Double::sum);
+            }
+        }
+        return score.entrySet().stream()
+                .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+                .limit(limit)
+                .map(e -> docs.get(e.getKey()))
+                .toList();
     }
 
     public Answer ask(String question, String course) {

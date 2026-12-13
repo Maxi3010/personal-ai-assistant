@@ -46,6 +46,8 @@ unirag:
     top-k: 6
     # Treffer unter dieser Ähnlichkeit gelten als "kein Beleg"
     min-similarity: 0.45
+    # Zusätzlich Wortsuche (exakte Begriffe, Abkürzungen) und beide Ergebnislisten zusammenführen
+    hybrid: true
   # Eigene Pfade, Quellen und Zugangscode gehören in backend/config/application-local.yml
   # (von Git ignoriert, Vorlage: application-local.example.yml). Die Werte hier sind nur Beispiele.
   # Formate: pdf (Seite), pptx (Folie), docx/txt/md/R/Rmd/py/java/sql/c/h/tex (Abschnitt), ipynb (Zellen).

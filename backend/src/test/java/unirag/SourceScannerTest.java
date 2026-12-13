@@ -27,7 +27,7 @@ class SourceScannerTest {
     }
 
     private UniRagProperties props() {
-        return new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45), base.toString(), List.of(
+        return new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45, null), base.toString(), List.of(
                 new Source("Bachelor Expose", "Bachelorarbeit", "6", false, List.of("Bachelor_Thesis_*.docx")),
                 new Source(".", null, null, true, List.of("Bachelor Expose", "Internship", "Transcripts"))));
     }

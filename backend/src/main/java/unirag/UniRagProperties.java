@@ -15,7 +15,16 @@ public record UniRagProperties(
         String baseDir,
         List<Source> sources) {
 
-    public record Retrieval(int topK, double minSimilarity) {}
+    /**
+     * Suche. {@code hybrid}: zusätzlich zur Vektorsuche eine Wortsuche (Postgres-Volltext),
+     * beide Listen werden per Reciprocal Rank Fusion zusammengeführt. Fehlt der Wert, ist sie an.
+     */
+    public record Retrieval(int topK, double minSimilarity, Boolean hybrid) {
+
+        public Retrieval {
+            hybrid = hybrid == null || hybrid;
+        }
+    }
 
     /**
      * Eine Datei oder ein Ordner mit Unterlagen.
