@@ -1,8 +1,15 @@
-# Uni-RAG
+# Virtual Assistant (früher Uni-RAG)
 
 ## Ziel
 
-Ein Assistent für Maximilians Studienunterlagen. Er sucht zu einer Frage passende Textstellen und erstellt daraus eine Antwort mit überprüfbaren Quellenangaben. Fehlt eine passende Quelle, soll die Antwort das klar sagen.
+Maximilians persönlicher KI-Assistent, komplett lokal. Er soll können:
+
+- Wissensbasis über eigene Dokumente: das Studium ist die erste Sammlung, weitere folgen (z. B. Notizen, Bewerbungen, Verträge), filterbar nach Sammlung.
+- Lern-Skills: `/tutor`, `/quiz`, `/karteikarten` aus dem eigenen Material (Vorbild: VakaruGIT/personal-ai, Skills als Markdown).
+- Chat mit Verlauf als App auf Handy und PC.
+- Später Werkzeug für Jarvis (github.com/Maxi3010/jarvis), damit Fragen per Sprache gehen.
+
+Grundregel bleibt: Antworten nur aus gefundenen Stellen, mit überprüfbaren Quellenangaben. Fehlt eine passende Quelle, sagt die Antwort das klar.
 
 ## Bestätigte Entscheidungen
 
@@ -12,6 +19,7 @@ Ein Assistent für Maximilians Studienunterlagen. Er sucht zu einer Frage passen
 - 2026-12-10: Antwortmodell komplett lokal (Ollama qwen3:8b, Profil local)
 - 2026-12-11: Umfang: das ganze Bachelorstudium (alle Semester, Bachelorarbeit). Nicht: Internship (Bewerbungen) und Transcripts (Noten).
 - 2026-12-11: GitHub-Repo Maxi3010/uni-rag bleibt privat. Commits ohne Co-Authored-By-/Claude-Zeile.
+- 2026-12-14: Neues Ziel persönlicher KI-Assistent statt nur Uni-Suche (Umfang oben). Name „Virtual Assistant“, Repo wird zu Maxi3010/virtual-assistant. Jarvis-Anbindung kommt später. Code-Namen (`unirag`, `UNIRAG_TOKEN`) bleiben vorerst.
 
 ## Vorläufig (Vorschlag von Claude, noch nicht bestätigt)
 
