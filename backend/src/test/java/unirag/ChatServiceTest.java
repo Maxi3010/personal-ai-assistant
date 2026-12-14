@@ -47,6 +47,8 @@ class ChatServiceTest {
         Answer answer;
         boolean failOnToken;
 
+        public void started(long id) { log.add("started:" + id); }
+
         public void sources(List<SourceRef> s) { log.add("sources:" + s.size()); }
 
         public void token(String t) {
@@ -84,7 +86,7 @@ class ChatServiceTest {
 
         chats.send(1L, "Was ist Bagging?", null, events);
 
-        assertThat(events.log).containsExactly("sources:1", "token:Stichproben ", "token:[1].", "done:42");
+        assertThat(events.log).containsExactly("started:42", "sources:1", "token:Stichproben ", "token:[1].", "done:42");
         assertThat(events.answer.grounded()).isTrue();
         assertThat(events.answer.sources().getFirst().cited()).isTrue();
         verify(store).add(1L, "user", "Was ist Bagging?", false, false, List.of());
@@ -99,7 +101,7 @@ class ChatServiceTest {
 
         chats.send(1L, "Blockchain?", null, events);
 
-        assertThat(events.log).containsExactly("done:42");
+        assertThat(events.log).containsExactly("started:42", "done:42");
         assertThat(events.answer.answer()).isEqualTo(RagService.NO_SOURCE);
         verify(rag, never()).stream(any(), anyList());
     }

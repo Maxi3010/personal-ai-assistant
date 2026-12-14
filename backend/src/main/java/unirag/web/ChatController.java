@@ -32,7 +32,7 @@ import unirag.rag.RagService.SourceRef;
 
 /**
  * Chats with history. An answer is streamed as Server-Sent Events:
- * {@code sources} (numbered passages), {@code token} (piece of text), then {@code done} or {@code error}.
+ * {@code started} (id of the stored question), {@code sources} (numbered passages), {@code token} (piece of text), then {@code done} or {@code error}.
  * The web app reads the stream with fetch, so the access token header works.
  * Closing the connection stops the answer; what was generated so far is kept.
  */
@@ -102,6 +102,11 @@ public class ChatController {
     public SseEmitter send(@PathVariable long id, @Valid @RequestBody Send req) {
         SseEmitter emitter = new SseEmitter(ANSWER_TIMEOUT.toMillis());
         ChatService.Turn turn = chats.send(id, req.question().strip(), req.replaceFrom(), new ChatService.Listener() {
+            @Override
+            public void started(long questionId) {
+                emit(emitter, "started", Map.of("questionId", questionId));
+            }
+
             @Override
             public void sources(List<SourceRef> sources) {
                 emit(emitter, "sources", sources);

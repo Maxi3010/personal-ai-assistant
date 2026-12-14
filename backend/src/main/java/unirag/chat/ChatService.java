@@ -29,8 +29,11 @@ public class ChatService {
 
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
-    /** Receives the events of one turn, in this order: sources?, token*, then done or error. */
+    /** Receives the events of one turn, in this order: started, sources?, token*, then done or error. */
     public interface Listener {
+        /** The question is stored; its id lets the client edit it or regenerate the answer later. */
+        void started(long questionId);
+
         void sources(List<SourceRef> sources);
 
         void token(String text);
@@ -78,7 +81,8 @@ public class ChatService {
             store.deleteFrom(chatId, replaceFrom);
         }
         List<ChatMessage> earlier = store.messages(chatId);
-        store.add(chatId, "user", question, false, false, List.of());
+        long questionId = store.add(chatId, "user", question, false, false, List.of());
+        listener.started(questionId);
         if (ChatStore.NEW_CHAT_TITLE.equals(chat.title())) {
             store.rename(chatId, title(question));
         }

@@ -40,6 +40,7 @@ class ChatControllerTest {
         SourceRef ref = new SourceRef(1, "ML", "A.pdf", "x/A.pdf", "Seite", 3, 3, 0.8, true, "Bagging");
         when(chats.send(eq(1L), eq("Was ist Bagging?"), any(), any())).thenAnswer(inv -> {
             ChatService.Listener l = inv.getArgument(3);
+            l.started(41);
             l.sources(List.of(ref));
             l.token("Stichproben ");
             l.token("[1].");
@@ -54,6 +55,7 @@ class ChatControllerTest {
         mvc.perform(asyncDispatch(started))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("event:started\ndata: {\"questionId\":41}"),
                         org.hamcrest.Matchers.containsString("event:sources"),
                         org.hamcrest.Matchers.containsString("event:token\ndata: {\"text\":\"Stichproben \"}"),
                         org.hamcrest.Matchers.containsString("event:done"),
