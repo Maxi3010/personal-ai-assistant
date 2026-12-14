@@ -74,4 +74,18 @@ class SourceScannerTest {
         assertThat(SourceScanner.hasPdfTwin(pptx)).isTrue();
         assertThat(SourceScanner.hasPdfTwin(other)).isFalse();
     }
+
+    @Test
+    void collectionsGroupCourses() throws Exception {
+        file("4. Semester/Data Mining/L1.pdf");
+        file("Internship/cv.pdf");
+        var props = new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45), base.toString(), List.of(
+                new Source("Internship", "Bewerbungen", null, false, List.of(), "Über mich"),
+                new Source(".", null, null, true, List.of("Internship"))));
+        List<SourceFile> files = SourceScanner.list(props, new ArrayList<>());
+        assertThat(files).extracting(SourceFile::collection).containsExactlyInAnyOrder("Über mich", "Studium");
+        assertThat(SourceScanner.collections(props))
+                .containsEntry("Über mich", List.of("Bewerbungen"))
+                .containsEntry("Studium", List.of("Data Mining"));
+    }
 }

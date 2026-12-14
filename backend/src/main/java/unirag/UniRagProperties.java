@@ -41,14 +41,26 @@ public record UniRagProperties(
      *   <li>{@code auto-course: true}: Semester = 1. Ordnerebene, Fach = 2. Ordnerebene
      *       (z. B. "4. Semester/Data Mining/..." -> Fach "Data Mining", Semester "4").</li>
      *   <li>{@code exclude}: Ordnernamen (beliebige Ebene) oder Dateinamen-Muster (Glob), die übersprungen werden.</li>
+     *   <li>{@code collection}: collection the files belong to (e.g. "Studium", "Über mich"); default "Studium".</li>
      * </ul>
      */
-    public record Source(String path, String course, String semester, boolean autoCourse, List<String> exclude) {
+    public record Source(String path, String course, String semester, boolean autoCourse, List<String> exclude,
+                         String collection) {
 
+        @ConstructorBinding
         public Source {
             exclude = exclude == null ? List.of() : List.copyOf(exclude);
+            collection = collection == null || collection.isBlank() ? DEFAULT_COLLECTION : collection.strip();
+        }
+
+        /** Source in the default collection. */
+        public Source(String path, String course, String semester, boolean autoCourse, List<String> exclude) {
+            this(path, course, semester, autoCourse, exclude, null);
         }
     }
+
+    /** Collection of sources that do not name one (the degree, imported before collections existed). */
+    public static final String DEFAULT_COLLECTION = "Studium";
 
     public Path base() {
         return Path.of(baseDir).toAbsolutePath().normalize();
@@ -57,5 +69,10 @@ public record UniRagProperties(
     /** Alle Lehrveranstaltungen (feste plus automatisch aus den Ordnern abgeleitete). */
     public List<String> courses() {
         return SourceScanner.courses(this);
+    }
+
+    /** Collections with their courses, in config order. */
+    public java.util.Map<String, List<String>> collections() {
+        return SourceScanner.collections(this);
     }
 }

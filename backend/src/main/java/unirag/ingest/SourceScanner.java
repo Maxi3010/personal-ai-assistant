@@ -25,7 +25,12 @@ import unirag.UniRagProperties.Source;
  */
 public final class SourceScanner {
 
-    public record SourceFile(Path file, String course, String semester) {}
+    public record SourceFile(Path file, String course, String semester, String collection) {
+
+        public SourceFile(Path file, String course, String semester) {
+            this(file, course, semester, UniRagProperties.DEFAULT_COLLECTION);
+        }
+    }
 
     private static final Set<String> SKIP_DIRS = Set.of(
             "node_modules", "target", "bin", "build", "out", "venv", "__pycache__", "site-packages");
@@ -33,6 +38,7 @@ public final class SourceScanner {
 
     /** Zwischenspeicher für die Fächerliste (das Durchsuchen der Ordner kostet etwas). */
     private static volatile List<String> cachedCourses;
+    private static volatile Map<String, List<String>> cachedCollections;
 
     private SourceScanner() {}
 
@@ -41,7 +47,7 @@ public final class SourceScanner {
         for (Source s : props.sources()) {
             Path root = props.base().resolve(s.path()).normalize();
             if (Files.isRegularFile(root)) {
-                out.putIfAbsent(root, new SourceFile(root, s.course(), s.semester()));
+                out.putIfAbsent(root, new SourceFile(root, s.course(), s.semester(), s.collection()));
                 continue;
             }
             if (!Files.isDirectory(root)) {
@@ -60,6 +66,7 @@ public final class SourceScanner {
         }
         List<SourceFile> files = new ArrayList<>(out.values());
         cachedCourses = coursesOf(props, files);
+        cachedCollections = collectionsOf(props, files);
         return files;
     }
 
@@ -87,6 +94,16 @@ public final class SourceScanner {
         if (c == null) {
             list(props, new ArrayList<>());
             c = cachedCourses;
+        }
+        return c;
+    }
+
+    /** Collections in config order, each with its courses. */
+    public static Map<String, List<String>> collections(UniRagProperties props) {
+        Map<String, List<String>> c = cachedCollections;
+        if (c == null) {
+            list(props, new ArrayList<>());
+            c = cachedCollections;
         }
         return c;
     }
@@ -128,22 +145,34 @@ public final class SourceScanner {
 
     static SourceFile describe(Path root, Path file, Source s) {
         if (!s.autoCourse()) {
-            return new SourceFile(file, s.course(), s.semester());
+            return new SourceFile(file, s.course(), s.semester(), s.collection());
         }
         Path rel = root.relativize(file);
         int dirs = rel.getNameCount() - 1;
         if (dirs == 0) {
-            return new SourceFile(file, s.course() != null ? s.course() : "Allgemein", s.semester());
+            return new SourceFile(file, s.course() != null ? s.course() : "Allgemein", s.semester(), s.collection());
         }
         String top = rel.getName(0).toString();
         Matcher m = DIGITS.matcher(top);
         String semester = m.find() ? m.group() : "";
         String course = dirs >= 2 ? pretty(rel.getName(1).toString()) : pretty(top);
-        return new SourceFile(file, course, semester);
+        return new SourceFile(file, course, semester, s.collection());
     }
 
     static String pretty(String folder) {
         return folder.replace('_', ' ').replaceAll("\\s+", " ").strip();
+    }
+
+    private static Map<String, List<String>> collectionsOf(UniRagProperties props, List<SourceFile> files) {
+        Map<String, Set<String>> out = new LinkedHashMap<>();
+        props.sources().forEach(s -> out.computeIfAbsent(s.collection(), k -> new LinkedHashSet<>()));
+        props.sources().stream().filter(s -> !s.autoCourse() && s.course() != null)
+                .forEach(s -> out.get(s.collection()).add(s.course()));
+        files.stream().sorted((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.course(), b.course()))
+                .forEach(f -> out.computeIfAbsent(f.collection(), k -> new LinkedHashSet<>()).add(f.course()));
+        Map<String, List<String>> result = new LinkedHashMap<>();
+        out.forEach((k, v) -> result.put(k, List.copyOf(v)));
+        return java.util.Collections.unmodifiableMap(result);
     }
 
     private static List<String> coursesOf(UniRagProperties props, List<SourceFile> files) {
