@@ -1,18 +1,30 @@
-# Vorlage für deine lokalen Einstellungen.
-# Kopieren nach backend/config/application-local.yml (wird von Git ignoriert) und anpassen.
-# Spring Boot liest die Datei beim Start aus dem Ordner backend automatisch (Profil local).
+# Template for your local settings.
+# Copy to backend/config/application-local.yml (ignored by Git) and adapt.
+# Spring Boot reads it automatically on start from the backend folder (profile local).
 unirag:
-  # Zugangscode für Web-App und API
-  access-token: ein-langer-zugangscode
-  # Ordner mit deinen Unterlagen
-  base-dir: C:/Pfad/zu/deinen/Unterlagen
-  # Was importiert wird (ersetzt die Liste aus application.yml komplett)
+  # Access code for the web app and API
+  access-token: a-long-access-code
+  # Folder with your documents
+  base-dir: C:/path/to/your/documents
+  # What is imported (replaces the list from application.yml completely).
+  # Every source belongs to a collection (default "Studium"); the app can filter by collection or course.
   sources:
-    # Eine Arbeit als eigenes Fach
-    - path: Abschlussarbeit
-      course: Bachelorarbeit
+    # A thesis as its own course
+    - path: Thesis
+      course: Bachelor thesis
       semester: "6"
-    # Alles andere: Semester = 1. Ordnerebene, Fach = 2. Ordnerebene
+    # Everything else: semester = 1st folder level, course = 2nd folder level
     - path: .
       auto-course: true
-      exclude: ["Abschlussarbeit", "Bewerbungen", "Zeugnisse"]
+      exclude: ["Thesis", "Applications", "Certificates"]
+    # Personal documents in their own collection
+    - path: Applications
+      course: Applications
+      collection: About me
+    - path: Certificates
+      course: Certificates
+      collection: About me
+    # GitHub profile + README of every own repository (no code).
+    # Set GITHUB_TOKEN (e.g. from `gh auth token`) to include private repositories.
+    - github: your-github-user
+      collection: About me

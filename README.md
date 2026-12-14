@@ -9,7 +9,7 @@ Maximilian's personal AI assistant, running fully local on his own laptop. It kn
 - **Chat with history** on phone and PC, answer model running locally in Ollama.
 - **Tool for [Jarvis](https://github.com/Maxi3010/jarvis):** ask by voice later on.
 
-What works today: the knowledge base over the degree (formerly “Uni-RAG”) and chats with history. That is why configuration keys and environment variables are still called `unirag` / `UNIRAG_TOKEN`.
+What works today: the knowledge base over the degree (formerly “Uni-RAG”), collections (e.g. “About me” with applications, certificates and GitHub) and chats with history. That is why configuration keys and environment variables are still called `unirag` / `UNIRAG_TOKEN`.
 
 ```mermaid
 flowchart LR
@@ -69,7 +69,7 @@ Then import the documents once (takes a few minutes):
 curl.exe -X POST -H "X-Access-Token: $env:UNIRAG_TOKEN" http://localhost:8080/api/ingest
 ```
 
-Which folders are imported is set in `backend/src/main/resources/application.yml` under `unirag.sources`.
+Which folders are imported is set under `unirag.sources` (template: `backend/config/application-local.example.yml`). Each source belongs to a **collection** (default `Studium`); a source can also be a **GitHub user** (`github: <user>`): then the profile and the README of every own repository are imported, no code. With `GITHUB_TOKEN` set, private repositories are included. Passages imported before collections existed are put into `Studium` on startup, no reimport needed.
 
 ## Use
 
@@ -77,7 +77,7 @@ Which folders are imported is set in `backend/src/main/resources/application.yml
 - **Phone:** on the same Wi-Fi open `http://<laptop-IP>:8080` (find the IP with `ipconfig`). Enter the access code the first time. “Add to Home Screen” turns it into an app.
   On first start, Windows Firewall asks whether Java may be reachable on the private network.
 - Clicking `[n]` or a source opens the original PDF at the right page.
-- **Chats:** ☰ opens the chat list (new, open, rename, delete). Chats are stored in Postgres, so they are the same on phone and PC. Follow-up questions see the earlier conversation (`unirag.chat.history-chars`, default 6000 characters). The answer appears word by word; ■ stops it and keeps what was written so far. “↻ neu antworten” regenerates the last answer, ✎ on a question edits it and drops everything after it. The course filter belongs to the chat.
+- **Chats:** ☰ opens the chat list (new, open, rename, delete). Chats are stored in Postgres, so they are the same on phone and PC. Follow-up questions see the earlier conversation (`unirag.chat.history-chars`, default 6000 characters). The answer appears word by word; ■ stops it and keeps what was written so far. “↻ neu antworten” regenerates the last answer, ✎ on a question edits it and drops everything after it. The filter (all, one collection, or one course) belongs to the chat. GitHub sources link to the repository.
 - If a follow-up alone finds no passage (e.g. “explain that more simply”), the search is repeated with the previous question added.
 
 ### Chat API
@@ -85,9 +85,10 @@ Which folders are imported is set in `backend/src/main/resources/application.yml
 | Method | Path | |
 | --- | --- | --- |
 | GET | `/api/chats` | list, newest first |
-| POST | `/api/chats` | new chat, body `{"course": null}` |
+| GET | `/api/collections` | collections with their courses |
+| POST | `/api/chats` | new chat, body `{"collection": null, "course": null}` |
 | GET | `/api/chats/{id}` | chat with messages |
-| PATCH | `/api/chats/{id}` | rename / change course, body `{"title": "...", "course": null}` |
+| PATCH | `/api/chats/{id}` | rename / change filter, body `{"title": "...", "collection": null, "course": null}` |
 | DELETE | `/api/chats/{id}` | delete with messages |
 | POST | `/api/chats/{id}/send` | body `{"question": "...", "replaceFrom": null}`; answer as Server-Sent Events `started`, `sources`, `token`…, then `done` or `error`. Closing the connection stops the answer. |
 
@@ -109,7 +110,7 @@ Goal: at least as capable as [personal-ai](https://github.com/VakaruGIT/personal
 
 1. ~~Real chat with history: follow-up questions, streaming, stop, regenerate, edit question.~~ Done 2026-12-14.
 2. Skills as Markdown files: `/tutor`, `/quiz`, `/flashcards`, plus the Fabric prompts; a skill can set model, temperature and collections.
-3. Library with collections: upload in the app, tags, reindex, progress bar, Markdown notes.
+3. Library: ~~collections and filter~~ (done 2026-12-14), ~~GitHub import~~ (done), upload in the app, tags, reindex, progress bar, Markdown notes, LinkedIn profile PDF.
 4. Settings page: system prompt, model, temperature, search settings.
 5. Search chats and export them as Markdown.
 6. Beyond: Jarvis integration (REST or MCP), access on the go via Tailscale, memory of facts about the user.
