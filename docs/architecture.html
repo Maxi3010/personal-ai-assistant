@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Personal Assistant Architecture</title>
-<meta name="claude:search" content="Architecture overview of Maximilian's personal AI assistant (Personal Assistant), whose first collection is his own university material. A diagram shows the question path from phone via Spring Boot, vector search and language model back to an answer with page citations, plus the import path. Below: building blocks, two run modes, evaluation plan and roadmap. Technical system diagram in control-room style.">
+<meta name="claude:search" content="Architecture overview of Personal Assistant, a local AI assistant over your own documents. A diagram shows the question path from phone via Spring Boot, vector search and language model back to an answer with page citations, plus the import path. Below: building blocks, two run modes, evaluation plan and roadmap. Technical system diagram in control-room style.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -69,10 +69,10 @@ ol.steps li{margin-bottom:8px}
   <div class="head">
    <div>
     <h1>Personal Assistant: your personal AI assistant, answers with sources</h1>
-    <p class="lead">The first collection is your whole degree. More collections, learning skills (/tutor, /quiz, /flashcards), chat history and the Jarvis integration come next. Everything runs on your laptop. Only with the optional Claude profile do the six retrieved pages leave the laptop per question (red line). If search finds nothing relevant, the app says “no evidence” without asking the language model at all.</p>
+    <p class="lead">Collections hold your documents, e.g. a whole degree, applications or GitHub READMEs. Chats keep their history. Learning skills (/tutor, /quiz, /flashcards) and a voice assistant integration come next. Everything runs on your laptop. Only with the optional Claude profile do the six retrieved pages leave the laptop per question (red line). If search finds nothing relevant, the app says “no evidence” without asking the language model at all.</p>
    </div>
    <div class="figs" aria-label="Key figures">
-    <div><b>659</b><span>files from the degree</span></div>
+    <div><b>100 %</b><span>local</span></div>
     <div><b>1 page</b><span>= 1 chunk = 1 citation</span></div>
     <div><b>Top 6</b><span>pages per question</span></div>
    </div>
@@ -162,7 +162,7 @@ ol.steps li{margin-bottom:8px}
   <div>
    <h2>Why one page is one chunk</h2>
    <p>Slides average only 200 to 400 characters per page. Cutting smaller gains nothing, cutting larger blurs the citation. So every hit is exactly one page that you open in the original PDF with one click.</p>
-   <p class="note">Note for the thesis: the app shows the PDF page. The printed page number is one lower (PDF page 47 = printed 46).</p>
+   <p class="note">Note: the app shows the PDF page index. With a title page the printed number is often one lower.</p>
   </div>
  </div>
 </section>
@@ -185,7 +185,7 @@ ol.steps li{margin-bottom:8px}
    </tbody>
   </table>
   </div>
-  <p class="note" style="margin-top:10px">Runs on the laptop with Docker and Ollama: 659 files, 11,232 chunks imported.</p>
+  <p class="note" style="margin-top:10px">Tested with a whole degree: about 650 files and 11,000 chunks on a laptop with Docker and Ollama.</p>
  </div>
 </section>
 
@@ -207,7 +207,7 @@ ol.steps li{margin-bottom:8px}
     <h3>Profile “local”</h3>
     <ul>
      <li>No text leaves the laptop.</li>
-     <li>Ollama with qwen3:8b (about 5 GB), 20–70 s per answer on the RTX 3060.</li>
+     <li>Ollama with qwen3:8b (about 5 GB), about 20–70 s per answer on a 6 GB laptop GPU.</li>
      <li>Small models cite less cleanly.</li>
     </ul>
    </div>
@@ -221,8 +221,8 @@ ol.steps li{margin-bottom:8px}
    <h2>How we check that it works</h2>
    <ol class="steps">
     <li><b>Search:</b> is the expected page in the top 6, and how high (Hit@1, MRR)? Target: at least 5 of 6 answerable questions.</li>
-    <li><b>Citations:</b> does the answer cite exactly that page, e.g. thesis pp. 40–41 and 47–50 for SHAP stability?</li>
-    <li><b>Refusals:</b> “What does my thesis say about blockchain?” and a Raft question must return “no evidence”.</li>
+    <li><b>Citations:</b> does the answer cite exactly the expected page?</li>
+    <li><b>Refusals:</b> questions on topics that are not in your documents (e.g. Raft consensus) must return “no evidence”.</li>
    </ol>
   </div>
   <div>
