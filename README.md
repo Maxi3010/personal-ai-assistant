@@ -1,98 +1,100 @@
 # Virtual Assistant
 
-Maximilians persönlicher KI-Assistent, komplett lokal auf dem eigenen Laptop. Er kennt deine Dokumente und antwortet mit Dokument und Seite als Beleg. Läuft am PC und im Handy-Browser (als App installierbar).
+Maximilian's personal AI assistant, running fully local on his own laptop. It knows your documents and answers with the document and page as evidence. Works on the PC and in the phone browser (installable as an app).
 
-**Was er können soll:**
+**What it is meant to do:**
 
-- **Wissensbasis über eigene Dokumente:** heute das ganze Bachelorstudium, später weitere Sammlungen (z. B. Notizen, Bewerbungen, Verträge), nach Sammlung filterbar.
-- **Lern-Skills:** `/tutor` erklärt ein Thema, `/quiz` und `/karteikarten` fragen dich aus deinem Material ab.
-- **Chat mit Verlauf** auf Handy und PC, Antwortmodell lokal über Ollama.
-- **Werkzeug für [Jarvis](https://github.com/Maxi3010/jarvis):** später per Sprache fragen.
+- **Knowledge base over your own documents:** today the whole bachelor's degree, later more collections (e.g. notes, applications, contracts), filterable by collection.
+- **Learning skills:** `/tutor` explains a topic, `/quiz` and `/flashcards` test you on your own material.
+- **Chat with history** on phone and PC, answer model running locally in Ollama.
+- **Tool for [Jarvis](https://github.com/Maxi3010/jarvis):** ask by voice later on.
 
-Heute fertig ist die Wissensbasis über das Studium (früher „Uni-RAG“). Konfiguration und Umgebungsvariablen heißen deshalb noch `unirag` / `UNIRAG_TOKEN`.
+What works today is the knowledge base over the degree (formerly “Uni-RAG”). That is why configuration keys and environment variables are still called `unirag` / `UNIRAG_TOKEN`.
 
 ```mermaid
 flowchart LR
-    subgraph Laptop["Dein Laptop"]
+    subgraph Laptop["Your laptop"]
         direction LR
-        UI["Handy / PC<br/>Web-App (PWA)"]
-        API["Spring Boot<br/>/api/ask · Zugangscode"]
-        RAG["RagService<br/>Vektorsuche (+ Wortsuche) · Top 6"]
+        UI["Phone / PC<br/>web app (PWA)"]
+        API["Spring Boot<br/>/api/ask · access code"]
+        RAG["RagService<br/>vector search (+ keyword search) · top 6"]
         ING["IngestionService<br/>/api/ingest"]
-        DOCS[("Unterlagen<br/>PDF · pptx · docx · ipynb · Code")]
-        EMB["Ollama · bge-m3<br/>Text → Vektor"]
+        DOCS[("Documents<br/>PDF · pptx · docx · ipynb · code")]
+        EMB["Ollama · bge-m3<br/>text → vector"]
         DB[("PgVector<br/>Docker")]
-        LLM["Ollama · qwen3:8b<br/>Profil local (Standard)"]
+        LLM["Ollama · qwen3:8b<br/>profile local (default)"]
     end
-    CLAUDE["Claude-API<br/>Profil claude (optional)"]
+    CLAUDE["Claude API<br/>profile claude (optional)"]
 
-    UI -- Frage --> API --> RAG
-    RAG -- Frage einbetten --> EMB
-    RAG -- ähnlichste Stellen --> DB
-    RAG -- "Stellen + Frage" --> LLM
+    UI -- question --> API --> RAG
+    RAG -- embed question --> EMB
+    RAG -- most similar passages --> DB
+    RAG -- "passages + question" --> LLM
     RAG -. optional .-> CLAUDE
-    RAG -- "nichts passt: kein Beleg" --> API
-    API -- "Antwort mit [n] + Quellen" --> UI
-    DOCS --> ING -- "1 Seite / Folie / Abschnitt = 1 Chunk" --> EMB -- "Vektor + Fach, Datei, Stelle" --> DB
+    RAG -- "nothing fits: no evidence" --> API
+    API -- "answer with [n] + sources" --> UI
+    DOCS --> ING -- "1 page / slide / section = 1 chunk" --> EMB -- "vector + course, file, location" --> DB
 ```
 
-So läuft eine Frage:
+How a question is answered:
 
-1. **Suche:** Die Frage wird mit bge-m3 in einen Vektor umgewandelt, PgVector liefert die ähnlichsten Stellen (Seiten, Folien, Abschnitte). Parallel sucht die Postgres-Volltextsuche nach den exakten Begriffen der Frage (englische Textkonfiguration), damit Fachwörter und Abkürzungen gefunden werden, an denen die Vektoren vorbeigehen. Beide Listen werden per Reciprocal Rank Fusion zu den besten 6 Stellen zusammengeführt. Die Wortsuche ist vorerst aus (`unirag.retrieval.hybrid: true` schaltet sie ein, `keyword-weight` gewichtet sie).
-2. **Schwelle:** Ist keine Stelle ähnlich genug, antwortet die App „kein Beleg“, ohne das Sprachmodell zu fragen.
-3. **Antwort:** Sonst antwortet das Modell nur aus diesen Stellen und belegt jede Aussage mit [n]. Jede Nummer verweist auf Datei und Stelle, PDFs lassen sich direkt an der Seite öffnen.
+1. **Search:** bge-m3 turns the question into a vector and PgVector returns the most similar passages (pages, slides, sections). In parallel, Postgres full-text search looks for the exact terms of the question (English text configuration), so technical terms and abbreviations that vectors miss are still found. Both lists are merged with Reciprocal Rank Fusion into the best 6 passages. Keyword search is off for now (`unirag.retrieval.hybrid: true` turns it on, `keyword-weight` sets its weight).
+2. **Threshold:** if no passage is similar enough, the app answers “no evidence” without asking the language model.
+3. **Answer:** otherwise the model answers only from these passages and backs every statement with [n]. Each number points to a file and location; PDFs open directly at the page.
 
-## Einmalig einrichten (Windows)
+## One-time setup (Windows)
 
-1. **Java 21** (z. B. Temurin) und **Docker Desktop** installieren.
-2. **Ollama** installieren (https://ollama.com) und das Embedding-Modell laden:
+1. Install **Java 21** (e.g. Temurin) and **Docker Desktop**.
+2. Install **Ollama** (https://ollama.com) and pull the embedding model:
    `ollama pull bge-m3`
-   Nur für den komplett lokalen Modus zusätzlich: `ollama pull qwen3:8b`
-3. Datenbank starten (im Ordner `uni-rag`): `docker compose up -d`
+   For the fully local mode also: `ollama pull qwen3:8b`
+3. Start the database (in the repo folder): `docker compose up -d`
 
-## Starten
+## Run
 
-PowerShell im Ordner `uni-rag\backend`:
+PowerShell in the `backend` folder:
 
 ```powershell
-$env:UNIRAG_TOKEN = "ein-langer-zugangscode"
-# Variante Claude-API:
+$env:UNIRAG_TOKEN = "a-long-access-code"
+# Claude API variant:
 $env:ANTHROPIC_API_KEY = "sk-ant-..."
 .\mvnw.cmd spring-boot:run
-# Variante komplett lokal:
+# Fully local variant:
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
-Dann einmal die Unterlagen importieren (dauert ein paar Minuten):
+Then import the documents once (takes a few minutes):
 
 ```powershell
 curl.exe -X POST -H "X-Access-Token: $env:UNIRAG_TOKEN" http://localhost:8080/api/ingest
 ```
 
-Welche Ordner importiert werden, steht in `backend/src/main/resources/application.yml` unter `unirag.sources`.
+Which folders are imported is set in `backend/src/main/resources/application.yml` under `unirag.sources`.
 
-## Benutzen
+## Use
 
 - **PC:** http://localhost:8080
-- **Handy:** im gleichen WLAN `http://<IP-des-Laptops>:8080` öffnen (IP mit `ipconfig`). Beim ersten Mal den Zugangscode eingeben. Über „Zum Startbildschirm hinzufügen“ wird es eine App.
-  Die Windows-Firewall fragt beim ersten Start, ob Java im privaten Netzwerk erreichbar sein darf.
-- Ein Klick auf `[n]` oder eine Quelle öffnet das Original-PDF auf der richtigen Seite.
+- **Phone:** on the same Wi-Fi open `http://<laptop-IP>:8080` (find the IP with `ipconfig`). Enter the access code the first time. “Add to Home Screen” turns it into an app.
+  On first start, Windows Firewall asks whether Java may be reachable on the private network.
+- Clicking `[n]` or a source opens the original PDF at the right page.
 
-## Prüfen
+## Test
 
 ```powershell
-.\mvnw.cmd test                                   # schnelle Tests ohne DB/LLM
-$env:UNIRAG_EVAL="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest       # Trefferquote der Suche (Hit@k, Hit@1, MRR)
-$env:UNIRAG_EVAL_LLM="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest   # + Antworten/Absagen (kostet API-Aufrufe)
+.\mvnw.cmd test                                   # fast tests without DB/LLM
+$env:UNIRAG_EVAL="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest       # search quality (Hit@k, Hit@1, MRR)
+$env:UNIRAG_EVAL_LLM="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest   # + answers/refusals (calls the model)
 ```
 
-Testfragen mit erwarteten Seiten: `backend/src/test/resources/eval/questions.yml`.
+Test questions with expected pages: `backend/src/test/resources/eval/questions.yml`.
 
-## Ausbauplan
+## Roadmap
 
-1. Sammlungen: mehrere Quellen neben dem Studium, Filter nach Sammlung in der App.
-2. Lern-Skills als Markdown-Dateien: `/tutor`, `/quiz`, `/karteikarten`.
-3. Chat-Verlauf.
-4. Anbindung an Jarvis (REST oder MCP).
-5. Zugriff von unterwegs (außerhalb WLAN, z. B. über Tailscale).
-6. R/Rmd-Import.
+Goal: at least as capable as [personal-ai](https://github.com/VakaruGIT/personal-ai), then beyond it.
+
+1. Real chat with history: follow-up questions, streaming, stop, regenerate, edit question.
+2. Skills as Markdown files: `/tutor`, `/quiz`, `/flashcards`, plus the Fabric prompts; a skill can set model, temperature and collections.
+3. Library with collections: upload in the app, tags, reindex, progress bar, Markdown notes.
+4. Settings page: system prompt, model, temperature, search settings.
+5. Search chats and export them as Markdown.
+6. Beyond: Jarvis integration (REST or MCP), access on the go via Tailscale, memory of facts about the user.
