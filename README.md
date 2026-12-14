@@ -1,4 +1,4 @@
-# Virtual Assistant
+# Personal Assistant
 
 Maximilian's personal AI assistant, running fully local on his own laptop. It knows your documents and answers with the document and page as evidence. Works on the PC and in the phone browser (installable as an app).
 

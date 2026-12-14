@@ -1,4 +1,4 @@
-# Virtual Assistant (formerly Uni-RAG)
+# Personal Assistant (formerly Uni-RAG)
 
 All documentation in this repo is written in English (decided 2026-12-14). Talk to Maximilian in German.
 
@@ -22,7 +22,7 @@ Core rule stays: answers only from retrieved passages, with verifiable citations
 - 2026-12-10: Answer model fully local (Ollama qwen3:8b, profile local).
 - 2026-12-11: Scope: the whole bachelor's degree (all semesters, thesis). Not: internship (applications) and transcripts (grades).
 - 2026-12-11: GitHub repo stays private. Commits without Co-Authored-By / Claude lines.
-- 2026-12-14: New goal: personal AI assistant instead of only university search (scope above). Name “Virtual Assistant”, repo becomes Maxi3010/virtual-assistant. Jarvis integration later. Code names (`unirag`, `UNIRAG_TOKEN`) stay for now.
+- 2026-12-14: New goal: personal AI assistant instead of only university search (scope above). Name “Personal Assistant”, repo becomes Maxi3010/personal-assistant. Jarvis integration later. Code names (`unirag`, `UNIRAG_TOKEN`) stay for now.
 - 2026-12-14: Documentation in English.
 
 ## Provisional (Claude's proposal, not yet confirmed)
