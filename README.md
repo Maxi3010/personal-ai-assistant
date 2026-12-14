@@ -1,15 +1,17 @@
 # Personal Assistant
 
-Maximilian's personal AI assistant, running fully local on his own laptop. It knows your documents and answers with the document and page as evidence. Works on the PC and in the phone browser (installable as an app).
+A personal AI assistant that runs fully local on your own laptop. It knows your documents and answers with the document and page as evidence. Works on the PC and in the phone browser (installable as an app). No cloud, no account: your documents, chats and vectors stay in a database on your machine.
+
+> Your documents are never part of this repository. You point the app at your own folders in a local config file that Git ignores.
 
 **What it is meant to do:**
 
-- **Knowledge base over your own documents:** today the whole bachelor's degree, later more collections (e.g. notes, applications, contracts), filterable by collection.
+- **Knowledge base over your own documents:** grouped into collections (e.g. a university degree, notes, applications, contracts), filterable by collection and course.
 - **Learning skills:** `/tutor` explains a topic, `/quiz` and `/flashcards` test you on your own material.
 - **Chat with history** on phone and PC, answer model running locally in Ollama.
 - **Tool for [Jarvis](https://github.com/Maxi3010/jarvis):** ask by voice later on.
 
-What works today: the knowledge base over the degree (formerly “Uni-RAG”), collections (e.g. “About me” with applications, certificates and GitHub) and chats with history. That is why configuration keys and environment variables are still called `unirag` / `UNIRAG_TOKEN`.
+What works today: the knowledge base over your documents (it started as “Uni-RAG” over a degree), collections (e.g. “About me” with applications, certificates and GitHub) and chats with history. That is why configuration keys and environment variables are still called `unirag` / `UNIRAG_TOKEN`.
 
 ```mermaid
 flowchart LR
@@ -41,6 +43,13 @@ How a question is answered:
 1. **Search:** bge-m3 turns the question into a vector and PgVector returns the most similar passages (pages, slides, sections). In parallel, Postgres full-text search looks for the exact terms of the question (English text configuration), so technical terms and abbreviations that vectors miss are still found. Both lists are merged with Reciprocal Rank Fusion into the best 6 passages. Keyword search is off for now (`unirag.retrieval.hybrid: true` turns it on, `keyword-weight` sets its weight).
 2. **Threshold:** if no passage is similar enough, the app answers “no evidence” without asking the language model.
 3. **Answer:** otherwise the model answers only from these passages and backs every statement with [n]. Each number points to a file and location; PDFs open directly at the page.
+
+## Build your own
+
+1. Clone this repository.
+2. Copy `backend/config/application-local.example.yml` to `backend/config/application-local.yml` and set your access code, your documents folder and your sources (collections, courses, optional GitHub user). This file is ignored by Git.
+3. Follow the setup below, start the app and run the import once.
+4. Optional: put your own test questions into `backend/config/eval-questions.yml` to measure search quality.
 
 ## One-time setup (Windows)
 
@@ -116,3 +125,7 @@ Goal: at least as capable as [personal-ai](https://github.com/VakaruGIT/personal
 4. Settings page: system prompt, model, temperature, search settings.
 5. Search chats and export them as Markdown.
 6. Beyond: Jarvis integration (REST or MCP), access on the go via Tailscale, memory of facts about the user.
+
+## License
+
+[MIT](LICENSE)
