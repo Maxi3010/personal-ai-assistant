@@ -46,17 +46,28 @@ class RetrievalEvalTest {
     void retrievalHitRate() throws Exception {
         List<String> misses = new ArrayList<>();
         var qs = load().get("answerable");
+        int first = 0;
+        double reciprocalRanks = 0;
         for (var q : qs) {
             List<Document> hits = rag.retrieve((String) q.get("question"), null);
-            boolean hit = hits.stream().anyMatch(d -> matches(
-                    String.valueOf(d.getMetadata().get("file")),
-                    ((Number) d.getMetadata().get("page")).intValue(), q));
-            System.out.printf("%-28s %s  top: %s%n", q.get("id"), hit ? "TREFFER" : "FEHLT  ",
+            int rank = 0;                                   // 1-basiert, 0 = nicht gefunden
+            for (int i = 0; i < hits.size() && rank == 0; i++) {
+                Document d = hits.get(i);
+                if (matches(String.valueOf(d.getMetadata().get("file")),
+                        ((Number) d.getMetadata().get("page")).intValue(), q)) {
+                    rank = i + 1;
+                }
+            }
+            if (rank == 1) first++;
+            if (rank > 0) reciprocalRanks += 1.0 / rank;
+            System.out.printf("%-28s %s  top: %s%n", q.get("id"), rank > 0 ? "PLATZ " + rank : "FEHLT  ",
                     hits.stream().limit(3).map(d -> d.getMetadata().get("file") + ":" + d.getMetadata().get("page")).toList());
-            if (!hit) misses.add((String) q.get("id"));
+            if (rank == 0) misses.add((String) q.get("id"));
         }
         double rate = 1.0 - (double) misses.size() / qs.size();
-        System.out.printf("Hit@k = %.0f %%  (fehlend: %s)%n", rate * 100, misses);
+        var r = rag.retrievalSettings();
+        System.out.printf("hybrid=%s keyword-weight=%.2f | Hit@k = %.0f %%  Hit@1 = %.0f %%  MRR = %.3f  (fehlend: %s)%n",
+                r.hybrid(), r.keywordWeight(), rate * 100, 100.0 * first / qs.size(), reciprocalRanks / qs.size(), misses);
         assertThat(rate).as("Hit@k").isGreaterThanOrEqualTo(0.8);
     }
 
