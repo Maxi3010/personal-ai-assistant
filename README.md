@@ -1,6 +1,15 @@
-# Uni-RAG
+# Virtual Assistant
 
-Fragen an die eigenen Studienunterlagen stellen, Antworten mit Dokument und Seite. Läuft am PC und im Handy-Browser (als App installierbar).
+Maximilians persönlicher KI-Assistent, komplett lokal auf dem eigenen Laptop. Er kennt deine Dokumente und antwortet mit Dokument und Seite als Beleg. Läuft am PC und im Handy-Browser (als App installierbar).
+
+**Was er können soll:**
+
+- **Wissensbasis über eigene Dokumente:** heute das ganze Bachelorstudium, später weitere Sammlungen (z. B. Notizen, Bewerbungen, Verträge), nach Sammlung filterbar.
+- **Lern-Skills:** `/tutor` erklärt ein Thema, `/quiz` und `/karteikarten` fragen dich aus deinem Material ab.
+- **Chat mit Verlauf** auf Handy und PC, Antwortmodell lokal über Ollama.
+- **Werkzeug für [Jarvis](https://github.com/Maxi3010/jarvis):** später per Sprache fragen.
+
+Heute fertig ist die Wissensbasis über das Studium (früher „Uni-RAG“). Konfiguration und Umgebungsvariablen heißen deshalb noch `unirag` / `UNIRAG_TOKEN`.
 
 ```mermaid
 flowchart LR
@@ -79,6 +88,11 @@ $env:UNIRAG_EVAL_LLM="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest   # + Antw
 
 Testfragen mit erwarteten Seiten: `backend/src/test/resources/eval/questions.yml`.
 
-## Noch nicht drin
+## Ausbauplan
 
-pptx/ipynb/R-Import, Chat-Verlauf, Zugriff von unterwegs (außerhalb WLAN, z. B. über Tailscale).
+1. Sammlungen: mehrere Quellen neben dem Studium, Filter nach Sammlung in der App.
+2. Lern-Skills als Markdown-Dateien: `/tutor`, `/quiz`, `/karteikarten`.
+3. Chat-Verlauf.
+4. Anbindung an Jarvis (REST oder MCP).
+5. Zugriff von unterwegs (außerhalb WLAN, z. B. über Tailscale).
+6. R/Rmd-Import.
