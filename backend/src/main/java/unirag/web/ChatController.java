@@ -53,9 +53,9 @@ public class ChatController {
         this.props = props;
     }
 
-    public record NewChat(String course) {}
+    public record NewChat(String collection, String course) {}
 
-    public record Rename(@NotBlank @Size(max = 200) String title, String course) {}
+    public record Rename(@NotBlank @Size(max = 200) String title, String collection, String course) {}
 
     /** {@code replaceFrom}: id of the first message to drop before sending (edit / regenerate). */
     public record Send(@NotBlank @Size(max = 2000) String question, Long replaceFrom) {}
@@ -69,9 +69,10 @@ public class ChatController {
 
     @PostMapping
     public ChatStore.Chat create(@RequestBody(required = false) NewChat req) {
+        String collection = req == null ? null : req.collection();
         String course = req == null ? null : req.course();
-        checkCourse(course);
-        return store.create(course);
+        checkScope(collection, course);
+        return store.create(collection, course);
     }
 
     @GetMapping("/{id}")
@@ -82,11 +83,11 @@ public class ChatController {
 
     @PatchMapping("/{id}")
     public ChatStore.Chat update(@PathVariable long id, @Valid @RequestBody Rename req) {
-        checkCourse(req.course());
+        checkScope(req.collection(), req.course());
         if (!store.rename(id, req.title().strip())) {
             throw new NoSuchChat(id);
         }
-        store.setCourse(id, req.course());
+        store.setScope(id, req.collection(), req.course());
         return store.find(id).orElseThrow(() -> new NoSuchChat(id));
     }
 
@@ -149,7 +150,10 @@ public class ChatController {
         }
     }
 
-    private void checkCourse(String course) {
+    private void checkScope(String collection, String course) {
+        if (collection != null && !collection.isBlank() && !props.collections().containsKey(collection)) {
+            throw new IllegalArgumentException("Unbekannte Sammlung: " + collection);
+        }
         if (course != null && !course.isBlank() && !props.courses().contains(course)) {
             throw new IllegalArgumentException("Unbekannte Lehrveranstaltung: " + course);
         }

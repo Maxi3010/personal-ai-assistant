@@ -54,6 +54,12 @@ public class ApiController {
         return props.courses();
     }
 
+    /** Collections with their courses, e.g. {"Studium": ["Data Mining", ...], "Über mich": [...]}. */
+    @GetMapping("/collections")
+    public Map<String, List<String>> collections() {
+        return props.collections();
+    }
+
     /** Import starten (dauert je nach Umfang einige Minuten). */
     @PostMapping("/ingest")
     public IngestionService.Report ingest() {

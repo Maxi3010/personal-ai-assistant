@@ -43,9 +43,11 @@ public class ChatStore {
               created_at  timestamptz NOT NULL DEFAULT now()
             );
             CREATE INDEX IF NOT EXISTS chat_message_chat ON chat_message (chat_id, id);
+            ALTER TABLE chat ADD COLUMN IF NOT EXISTS collection text;
             """;
 
-    public record Chat(long id, String title, String course, Instant updatedAt) {}
+    /** A chat; {@code collection} and {@code course} restrict the search (null = everything). */
+    public record Chat(long id, String title, String collection, String course, Instant updatedAt) {}
 
     /** One message. For the assistant: {@code grounded}, {@code stopped} (cut off by the user) and its sources. */
     public record ChatMessage(long id, String role, String content, boolean grounded, boolean stopped,
@@ -62,27 +64,29 @@ public class ChatStore {
     }
 
     public List<Chat> list() {
-        return jdbc.query("SELECT id, title, course, updated_at FROM chat ORDER BY updated_at DESC, id DESC",
+        return jdbc.query("SELECT id, title, collection, course, updated_at FROM chat ORDER BY updated_at DESC, id DESC",
                 ChatStore::chat);
     }
 
     public Optional<Chat> find(long id) {
-        return jdbc.query("SELECT id, title, course, updated_at FROM chat WHERE id = ?", ChatStore::chat, id)
+        return jdbc.query("SELECT id, title, collection, course, updated_at FROM chat WHERE id = ?", ChatStore::chat, id)
                 .stream().findFirst();
     }
 
-    public Chat create(String course) {
-        return jdbc.queryForObject(
-                "INSERT INTO chat (title, course) VALUES (?, ?) RETURNING id, title, course, updated_at",
-                ChatStore::chat, NEW_CHAT_TITLE, blankToNull(course));
+    public Chat create(String collection, String course) {
+        return jdbc.queryForObject("""
+                INSERT INTO chat (title, collection, course) VALUES (?, ?, ?)
+                RETURNING id, title, collection, course, updated_at""",
+                ChatStore::chat, NEW_CHAT_TITLE, blankToNull(collection), blankToNull(course));
     }
 
     public boolean rename(long id, String title) {
         return jdbc.update("UPDATE chat SET title = ? WHERE id = ?", title, id) == 1;
     }
 
-    public boolean setCourse(long id, String course) {
-        return jdbc.update("UPDATE chat SET course = ? WHERE id = ?", blankToNull(course), id) == 1;
+    public boolean setScope(long id, String collection, String course) {
+        return jdbc.update("UPDATE chat SET collection = ?, course = ? WHERE id = ?",
+                blankToNull(collection), blankToNull(course), id) == 1;
     }
 
     public boolean delete(long id) {
@@ -115,7 +119,7 @@ public class ChatStore {
     }
 
     private static Chat chat(ResultSet rs, int row) throws SQLException {
-        return new Chat(rs.getLong("id"), rs.getString("title"), rs.getString("course"),
+        return new Chat(rs.getLong("id"), rs.getString("title"), rs.getString("collection"), rs.getString("course"),
                 instant(rs.getTimestamp("updated_at")));
     }
 

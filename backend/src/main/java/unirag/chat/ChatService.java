@@ -89,7 +89,7 @@ public class ChatService {
 
         String previousQuestion = earlier.reversed().stream()
                 .filter(m -> m.role().equals("user")).map(ChatMessage::content).findFirst().orElse(null);
-        Prepared prepared = rag.prepare(question, chat.course(),
+        Prepared prepared = rag.prepare(question, chat.collection(), chat.course(),
                 previousQuestion == null ? null : previousQuestion + "\n" + question);
         if (!prepared.hasSources()) {
             // Nothing similar enough: answer "no evidence" without asking the model.

@@ -74,14 +74,14 @@ class ChatServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(store.find(1L)).thenReturn(Optional.of(new ChatStore.Chat(1, ChatStore.NEW_CHAT_TITLE, null, Instant.now())));
+        when(store.find(1L)).thenReturn(Optional.of(new ChatStore.Chat(1, ChatStore.NEW_CHAT_TITLE, null, null, Instant.now())));
         when(store.add(anyLong(), anyString(), anyString(), anyBoolean(), anyBoolean(), anyList())).thenReturn(42L);
     }
 
     @Test
     void answerIsStreamedAndStored() {
         when(store.messages(1L)).thenReturn(List.of());
-        when(rag.prepare(eq("Was ist Bagging?"), isNull(), isNull())).thenReturn(withSources());
+        when(rag.prepare(eq("Was ist Bagging?"), isNull(), isNull(), isNull())).thenReturn(withSources());
         when(rag.stream(any(), anyList())).thenReturn(Flux.just("Stichproben ", "[1]."));
 
         chats.send(1L, "Was ist Bagging?", null, events);
@@ -97,7 +97,7 @@ class ChatServiceTest {
     @Test
     void noSourcesMeansNoModelCall() {
         when(store.messages(1L)).thenReturn(List.of());
-        when(rag.prepare(anyString(), any(), any())).thenReturn(new RagService.Prepared(List.of(), List.of(), null));
+        when(rag.prepare(anyString(), any(), any(), any())).thenReturn(new RagService.Prepared(List.of(), List.of(), null));
 
         chats.send(1L, "Blockchain?", null, events);
 
@@ -109,17 +109,17 @@ class ChatServiceTest {
     @Test
     void followUpSearchFallsBackToPreviousQuestion() {
         when(store.messages(1L)).thenReturn(List.of(msg(1, "user", "Was ist Bagging?"), msg(2, "assistant", "Stichproben [1].")));
-        when(rag.prepare(anyString(), any(), any())).thenReturn(new RagService.Prepared(List.of(), List.of(), null));
+        when(rag.prepare(anyString(), any(), any(), any())).thenReturn(new RagService.Prepared(List.of(), List.of(), null));
 
         chats.send(1L, "Und einfacher?", null, events);
 
-        verify(rag).prepare("Und einfacher?", null, "Was ist Bagging?\nUnd einfacher?");
+        verify(rag).prepare("Und einfacher?", null, null, "Was ist Bagging?\nUnd einfacher?");
     }
 
     @Test
     void editDeletesTheTailFirst() {
         when(store.messages(1L)).thenReturn(List.of());
-        when(rag.prepare(anyString(), any(), any())).thenReturn(new RagService.Prepared(List.of(), List.of(), null));
+        when(rag.prepare(anyString(), any(), any(), any())).thenReturn(new RagService.Prepared(List.of(), List.of(), null));
 
         chats.send(1L, "Neue Frage", 7L, events);
 
@@ -129,7 +129,7 @@ class ChatServiceTest {
     @Test
     void clientGoneStopsAndKeepsPartialAnswer() {
         when(store.messages(1L)).thenReturn(List.of());
-        when(rag.prepare(anyString(), any(), any())).thenReturn(withSources());
+        when(rag.prepare(anyString(), any(), any(), any())).thenReturn(withSources());
         Sinks.Many<String> sink = Sinks.many().unicast().onBackpressureBuffer();
         when(rag.stream(any(), anyList())).thenReturn(sink.asFlux());
 
@@ -145,7 +145,7 @@ class ChatServiceTest {
     @Test
     void stopKeepsPartialAnswerOnce() {
         when(store.messages(1L)).thenReturn(List.of());
-        when(rag.prepare(anyString(), any(), any())).thenReturn(withSources());
+        when(rag.prepare(anyString(), any(), any(), any())).thenReturn(withSources());
         Sinks.Many<String> sink = Sinks.many().unicast().onBackpressureBuffer();
         when(rag.stream(any(), anyList())).thenReturn(sink.asFlux());
 
@@ -166,7 +166,7 @@ class ChatServiceTest {
                 msg(1, "user", "Alte Frage, sehr lang ......"),
                 msg(2, "assistant", "Antwort eins"),
                 msg(3, "user", "Frage zwei")));
-        when(rag.prepare(anyString(), any(), any())).thenReturn(withSources());
+        when(rag.prepare(anyString(), any(), any(), any())).thenReturn(withSources());
         var captured = new ArrayList<List<Message>>();
         when(rag.stream(any(), anyList())).thenAnswer(inv -> {
             captured.add(inv.getArgument(1));

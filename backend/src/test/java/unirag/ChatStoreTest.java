@@ -31,7 +31,7 @@ class ChatStoreTest {
 
     @Test
     void messagesRoundTripAndDeleteFromCutsTheTail() {
-        var chat = store.create("Machine Learning");
+        var chat = store.create("Studium", "Machine Learning");
         assertThat(chat.title()).isEqualTo(ChatStore.NEW_CHAT_TITLE);
         var src = new SourceRef(1, "Machine Learning", "A.pdf", "x/A.pdf", "Seite", 3, 3, 0.8, true, "Inhalt");
         long q1 = store.add(chat.id(), "user", "Was ist Bagging?", false, false, List.of());
@@ -48,6 +48,9 @@ class ChatStoreTest {
         assertThat(store.messages(chat.id())).extracting(ChatStore.ChatMessage::id).first().isEqualTo(q1);
         assertThat(store.messages(chat.id())).hasSize(2);
 
+        assertThat(chat.collection()).isEqualTo("Studium");
+        assertThat(store.setScope(chat.id(), "Über mich", null)).isTrue();
+        assertThat(store.find(chat.id())).get().extracting(ChatStore.Chat::collection).isEqualTo("Über mich");
         assertThat(store.rename(chat.id(), "Bagging")).isTrue();
         assertThat(store.find(chat.id())).get().extracting(ChatStore.Chat::title).isEqualTo("Bagging");
         assertThat(store.list()).extracting(ChatStore.Chat::id).contains(chat.id());
