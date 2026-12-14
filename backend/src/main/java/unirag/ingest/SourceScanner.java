@@ -45,6 +45,9 @@ public final class SourceScanner {
     public static List<SourceFile> list(UniRagProperties props, List<String> errors) {
         Map<Path, SourceFile> out = new LinkedHashMap<>();   // erste passende Quelle gewinnt
         for (Source s : props.sources()) {
+            if (s.isGitHub()) {
+                continue;                                   // imported by GitHubImporter
+            }
             Path root = props.base().resolve(s.path()).normalize();
             if (Files.isRegularFile(root)) {
                 out.putIfAbsent(root, new SourceFile(root, s.course(), s.semester(), s.collection()));
@@ -74,6 +77,9 @@ public final class SourceScanner {
     public static boolean isIncluded(UniRagProperties props, Path file) {
         Path f = file.toAbsolutePath().normalize();
         for (Source s : props.sources()) {
+            if (s.isGitHub()) {
+                continue;
+            }
             Path root = props.base().resolve(s.path()).normalize();
             if (f.equals(root)) {
                 return true;

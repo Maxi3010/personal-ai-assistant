@@ -42,20 +42,36 @@ public record UniRagProperties(
      *       (z. B. "4. Semester/Data Mining/..." -> Fach "Data Mining", Semester "4").</li>
      *   <li>{@code exclude}: Ordnernamen (beliebige Ebene) oder Dateinamen-Muster (Glob), die übersprungen werden.</li>
      *   <li>{@code collection}: collection the files belong to (e.g. "Studium", "Über mich"); default "Studium".</li>
+     *   <li>{@code github}: instead of {@code path}, a GitHub user: imports the profile and the README of every
+     *       own repository (no code). Course defaults to "GitHub". Optional token: {@code GITHUB_TOKEN}
+     *       (then private repositories are included too).</li>
      * </ul>
      */
     public record Source(String path, String course, String semester, boolean autoCourse, List<String> exclude,
-                         String collection) {
+                         String collection, String github) {
 
         @ConstructorBinding
         public Source {
             exclude = exclude == null ? List.of() : List.copyOf(exclude);
             collection = collection == null || collection.isBlank() ? DEFAULT_COLLECTION : collection.strip();
+            if (github != null && !github.isBlank() && (course == null || course.isBlank())) {
+                course = "GitHub";
+            }
         }
 
         /** Source in the default collection. */
         public Source(String path, String course, String semester, boolean autoCourse, List<String> exclude) {
-            this(path, course, semester, autoCourse, exclude, null);
+            this(path, course, semester, autoCourse, exclude, null, null);
+        }
+
+        public Source(String path, String course, String semester, boolean autoCourse, List<String> exclude,
+                      String collection) {
+            this(path, course, semester, autoCourse, exclude, collection, null);
+        }
+
+        /** A GitHub user whose profile and repository READMEs are imported instead of a folder. */
+        public boolean isGitHub() {
+            return github != null && !github.isBlank();
         }
     }
 
