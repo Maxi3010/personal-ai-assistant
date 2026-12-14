@@ -33,7 +33,7 @@ public class RagService {
             "In deinen Unterlagen habe ich dazu keinen ausreichenden Beleg gefunden.";
 
     private static final String SYSTEM_PROMPT = """
-            Du bist Maximilians persönlicher Assistent und beantwortest Fragen zu seinen Unterlagen.
+            Du bist ein persönlicher Assistent und beantwortest Fragen zu den Unterlagen deines Nutzers.
             Regeln:
             1. Antworte ausschließlich auf Basis der nummerierten Quellen unten. Kein Allgemeinwissen ergänzen.
             2. Belege jede Aussage mit der Quellennummer in eckigen Klammern, z. B. [2].
