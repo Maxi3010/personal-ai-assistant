@@ -1,6 +1,6 @@
 // Minimaler Service Worker: macht die App installierbar und cached nur die App-Hülle.
 // Antworten (/api) werden nie gecacht.
-const CACHE = 'unirag-shell-v4';
+const CACHE = 'unirag-shell-v5';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))));
 self.addEventListener('activate', (e) => e.waitUntil(

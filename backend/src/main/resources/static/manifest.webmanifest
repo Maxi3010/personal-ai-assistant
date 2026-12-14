@@ -1,12 +1,17 @@
 {
-  "name": "Uni-RAG",
-  "short_name": "Uni-RAG",
-  "description": "Fragen an deine Studienunterlagen – mit Quellen",
+  "name": "Virtual Assistant",
+  "short_name": "Assistant",
+  "description": "Dein persönlicher KI-Assistent – mit Quellen",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f1115",
   "theme_color": "#1f2937",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }
