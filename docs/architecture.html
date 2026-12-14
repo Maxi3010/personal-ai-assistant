@@ -174,9 +174,10 @@ ol.steps li{margin-bottom:8px}
   <table class="stack">
    <thead><tr><th>Block</th><th>Technology</th><th>File</th><th>Status</th></tr></thead>
    <tbody>
-    <tr><td>Web-App</td><td>HTML/JS without a framework, installable as an app</td><td><code>backend/src/main/resources/static/</code></td><td class="ok">running</td></tr>
+    <tr><td>Web app</td><td>HTML/JS without a framework, installable as an app, chat list</td><td><code>backend/src/main/resources/static/</code></td><td class="ok">running</td></tr>
     <tr><td>API + access code</td><td>Spring Boot 4.2, header <code>X-Access-Token</code></td><td><code>web/ApiController.java</code></td><td class="ok">running</td></tr>
     <tr><td>Search + answer</td><td>Spring AI 2.1, own prompt with [n] citations, optional hybrid search</td><td><code>rag/RagService.java</code></td><td class="ok">running, unit tests green</td></tr>
+    <tr><td>Chats</td><td>history in Postgres, answers streamed as Server-Sent Events, stop / regenerate / edit</td><td><code>chat/ChatService.java</code></td><td class="ok">running</td></tr>
     <tr><td>Import</td><td>pdf/pptx/docx/ipynb/code, duplicates by hash</td><td><code>ingest/IngestionService.java</code></td><td class="ok">running</td></tr>
     <tr><td>Vektor-DB</td><td>PgVector (Postgres 17) in Docker</td><td><code>docker-compose.yml</code></td><td class="ok">running</td></tr>
     <tr><td>Embeddings</td><td>Ollama <code>bge-m3</code>, German + English</td><td><code>application.yml</code></td><td class="ok">running</td></tr>
@@ -227,7 +228,7 @@ ol.steps li{margin-bottom:8px}
   <div>
    <h2>Next steps</h2>
    <ol class="steps">
-    <li>Real chat with history, streaming, stop, regenerate and edit.</li>
+    <li><s>Real chat with history, streaming, stop, regenerate and edit.</s> Done.</li>
     <li>Skills as Markdown: <code>/tutor</code>, <code>/quiz</code>, <code>/flashcards</code>.</li>
     <li>Library with collections, upload in the app, tags and progress bar.</li>
     <li>Settings page, chat search and Markdown export.</li>

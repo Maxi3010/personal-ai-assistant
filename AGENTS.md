@@ -44,6 +44,7 @@ Core rule stays: answers only from retrieved passages, with verifiable citations
 - Own paths, sources and access code live in `backend/config/application-local.yml` (not in the repo).
 - 2026-12-13 Hybrid search: vector search + Postgres full text (configuration `english`, at Maximilian's request), merged with Reciprocal Rank Fusion (k = 60). Without vector hits, only passages containing all search terms count. GIN index `vector_store_content_fts` is created on startup, no reimport needed. Idea from VakaruGIT/personal-ai.
 - 2026-12-14 Eval with real data: Hit@k 100 % with and without hybrid, but hybrid (weight 1) pulled off-topic pages up (e.g. Labor-v1.3 (5).pdf, the thesis table of contents). So `hybrid: false` is the default and `keyword-weight` is configurable; the eval now also measures Hit@1 and MRR.
+- 2026-12-14 Chat: tables `chat` and `chat_message` are created on startup (`ChatStore`), no migration tool. Answers stream as SSE over a POST (read with fetch so the access-token header works). A stopped or failed answer is stored with `stopped = true`. Source numbers [n] always refer to the sources of the current question only. New code comments and docs in English; UI text stays German.
 - With GPU (RTX 3060, 6 GB) about 20–70 s per answer; qwen3 with `think: false`. Start the Ollama server via the Ollama app, not with `ollama serve` from a session (that one did not see the GPU).
 
 ## Discussed status (original)
