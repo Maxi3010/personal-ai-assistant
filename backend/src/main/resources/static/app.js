@@ -47,12 +47,28 @@ $('#login').addEventListener('submit', async (e) => {
   }
 });
 
-/** Loads the courses; true = the access code works. */
+// Filter value: "" = everything, "c|<collection>" = one collection, "f|<collection>|<course>" = one course.
+const scopeValue = (collection, course) => (course ? `f|${collection || ''}|${course}` : collection ? `c|${collection}` : '');
+function scopeOf(value) {
+  const [kind, collection, course] = (value || '').split('|');
+  if (kind === 'f') return { collection: collection || null, course };
+  if (kind === 'c') return { collection, course: null };
+  return { collection: null, course: null };
+}
+
+/** Loads collections and courses into the filter; true = the access code works. */
 async function loadCourses() {
   try {
-    const courses = await json('/api/courses');
+    const collections = await json('/api/collections');
     courseSel.length = 1;
-    courses.forEach((c) => courseSel.add(new Option(c, c)));
+    courseSel.querySelectorAll('optgroup').forEach((g) => g.remove());
+    Object.entries(collections).forEach(([name, courses]) => {
+      const group = document.createElement('optgroup');
+      group.label = name;
+      group.append(new Option(`Ganze Sammlung „${name}“`, scopeValue(name, null)));
+      courses.forEach((c) => group.append(new Option(c, scopeValue(name, c))));
+      courseSel.append(group);
+    });
     return true;
   } catch (err) {
     if (!$('#login').hidden && err.message !== LOGIN_ERROR) showLogin(err.message);
@@ -78,12 +94,14 @@ async function refreshList() {
       row.className = `chat-row${c.id === chatId ? ' active' : ''}`;
       const open = document.createElement('button');
       open.className = 'chat-open'; open.textContent = c.title;
-      open.title = c.course ? `${c.title} · ${c.course}` : c.title;
+      open.title = [c.title, c.collection, c.course].filter(Boolean).join(' · ');
       open.addEventListener('click', () => { openChat(c.id); openDrawer(false); });
       const ren = iconButton('✎', 'Umbenennen', async () => {
         const title = prompt('Neuer Name', c.title);
         if (!title || !title.trim()) return;
-        await json(`/api/chats/${c.id}`, { method: 'PATCH', body: JSON.stringify({ title, course: c.course }) });
+        await json(`/api/chats/${c.id}`, {
+          method: 'PATCH', body: JSON.stringify({ title, collection: c.collection, course: c.course }),
+        });
         if (c.id === chatId) { chat.title = title.trim(); $('#chat-title').textContent = chat.title; }
         refreshList();
       });
@@ -125,7 +143,8 @@ async function openChat(id) {
     chat = view.chat; chatId = chat.id;
     localStorage.setItem('va-chat', chatId);
     $('#chat-title').textContent = chat.title;
-    courseSel.value = chat.course || '';
+    courseSel.value = scopeValue(chat.collection, chat.course);
+    if (courseSel.selectedIndex < 0) courseSel.value = '';
     chatEl.textContent = '';
     view.messages.forEach((m) => {
       if (m.role === 'user') userBubble(m.content, m.id);
@@ -138,11 +157,11 @@ async function openChat(id) {
   }
 }
 
-// The course filter belongs to the chat: changing it updates the open chat.
+// The filter belongs to the chat: changing it updates the open chat.
 courseSel.addEventListener('change', async () => {
   if (!chat) return;
   chat = await json(`/api/chats/${chat.id}`, {
-    method: 'PATCH', body: JSON.stringify({ title: chat.title, course: courseSel.value || null }),
+    method: 'PATCH', body: JSON.stringify({ title: chat.title, ...scopeOf(courseSel.value) }),
   });
 });
 
@@ -195,10 +214,12 @@ function where(s) {
   return `${unit} ${s.page}`;
 }
 
-// Link for PDFs, otherwise a non-clickable element with file name + location
+// Link for PDFs and web sources (GitHub), otherwise a non-clickable element with file name + location
+const linkOf = (s) => (s.url ? s.url : isPdf(s) ? fileLink(s) : null);
 function sourceEl(s, tag) {
-  const el = document.createElement(isPdf(s) ? 'a' : tag);
-  if (isPdf(s)) { el.href = fileLink(s); el.target = '_blank'; }
+  const href = linkOf(s);
+  const el = document.createElement(href ? 'a' : tag);
+  if (href) { el.href = href; el.target = '_blank'; el.rel = 'noopener'; }
   return el;
 }
 
@@ -229,7 +250,7 @@ function renderAnswer(el, data) {
     box.className = 'sources';
     sources.filter((s) => s.cited).concat(sources.filter((s) => !s.cited)).forEach((s) => {
       const a = sourceEl(s, 'div');
-      a.className = `${s.cited ? 'cited' : 'uncited'}${isPdf(s) ? '' : ' nolink'}`;
+      a.className = `${s.cited ? 'cited' : 'uncited'}${linkOf(s) ? '' : ' nolink'}`;
       a.innerHTML = `<b>[${s.n}]</b> `;
       a.append(`${s.file} · ${where(s)} · ${s.course}`);
       const sm = document.createElement('small');
@@ -312,7 +333,7 @@ async function readEvents(res, onEvent) {
 async function ask(question, replaceFrom = null) {
   chatEl.querySelector('.hint')?.remove();
   if (!chat) {
-    chat = await json('/api/chats', { method: 'POST', body: JSON.stringify({ course: courseSel.value || null }) });
+    chat = await json('/api/chats', { method: 'POST', body: JSON.stringify(scopeOf(courseSel.value)) });
     chatId = chat.id; localStorage.setItem('va-chat', chatId);
   }
   if (replaceFrom) cutFrom(replaceFrom);
