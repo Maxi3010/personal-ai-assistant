@@ -8,7 +8,7 @@ flowchart LR
         direction LR
         UI["Handy / PC<br/>Web-App (PWA)"]
         API["Spring Boot<br/>/api/ask · Zugangscode"]
-        RAG["RagService<br/>Vektor- + Wortsuche · Top 6"]
+        RAG["RagService<br/>Vektorsuche (+ Wortsuche) · Top 6"]
         ING["IngestionService<br/>/api/ingest"]
         DOCS[("Unterlagen<br/>PDF · pptx · docx · ipynb · Code")]
         EMB["Ollama · bge-m3<br/>Text → Vektor"]
@@ -29,7 +29,7 @@ flowchart LR
 
 So läuft eine Frage:
 
-1. **Suche:** Die Frage wird mit bge-m3 in einen Vektor umgewandelt, PgVector liefert die ähnlichsten Stellen (Seiten, Folien, Abschnitte). Parallel sucht die Postgres-Volltextsuche nach den exakten Begriffen der Frage (englische Textkonfiguration), damit Fachwörter und Abkürzungen gefunden werden, an denen die Vektoren vorbeigehen. Beide Listen werden per Reciprocal Rank Fusion zu den besten 6 Stellen zusammengeführt. Ausschalten mit `unirag.retrieval.hybrid: false`.
+1. **Suche:** Die Frage wird mit bge-m3 in einen Vektor umgewandelt, PgVector liefert die ähnlichsten Stellen (Seiten, Folien, Abschnitte). Parallel sucht die Postgres-Volltextsuche nach den exakten Begriffen der Frage (englische Textkonfiguration), damit Fachwörter und Abkürzungen gefunden werden, an denen die Vektoren vorbeigehen. Beide Listen werden per Reciprocal Rank Fusion zu den besten 6 Stellen zusammengeführt. Die Wortsuche ist vorerst aus (`unirag.retrieval.hybrid: true` schaltet sie ein, `keyword-weight` gewichtet sie).
 2. **Schwelle:** Ist keine Stelle ähnlich genug, antwortet die App „kein Beleg“, ohne das Sprachmodell zu fragen.
 3. **Antwort:** Sonst antwortet das Modell nur aus diesen Stellen und belegt jede Aussage mit [n]. Jede Nummer verweist auf Datei und Stelle, PDFs lassen sich direkt an der Seite öffnen.
 
@@ -73,7 +73,7 @@ Welche Ordner importiert werden, steht in `backend/src/main/resources/applicatio
 
 ```powershell
 .\mvnw.cmd test                                   # schnelle Tests ohne DB/LLM
-$env:UNIRAG_EVAL="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest       # Trefferquote der Suche
+$env:UNIRAG_EVAL="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest       # Trefferquote der Suche (Hit@k, Hit@1, MRR)
 $env:UNIRAG_EVAL_LLM="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest   # + Antworten/Absagen (kostet API-Aufrufe)
 ```
 
