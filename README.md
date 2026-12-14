@@ -104,7 +104,7 @@ $env:UNIRAG_EVAL="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest       # search
 $env:UNIRAG_EVAL_LLM="true"; .\mvnw.cmd test -Dtest=RetrievalEvalTest   # + answers/refusals (calls the model)
 ```
 
-Test questions with expected pages: `backend/src/test/resources/eval/questions.yml`.
+Test questions with expected pages: put your own into `backend/config/eval-questions.yml` (ignored by Git, format: `backend/src/test/resources/eval/questions.example.yml`).
 
 ## Roadmap
 

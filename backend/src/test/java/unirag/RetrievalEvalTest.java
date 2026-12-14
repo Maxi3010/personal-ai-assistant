@@ -31,9 +31,21 @@ class RetrievalEvalTest {
 
     @Autowired RagService rag;
 
+    /**
+     * Your own questions: UNIRAG_EVAL_QUESTIONS, else backend/config/eval-questions.yml (ignored by Git),
+     * else the example in src/test/resources/eval.
+     */
     @SuppressWarnings("unchecked")
     private Map<String, List<Map<String, Object>>> load() throws Exception {
-        try (InputStream in = getClass().getResourceAsStream("/eval/questions.yml")) {
+        String env = System.getenv("UNIRAG_EVAL_QUESTIONS");
+        java.nio.file.Path own = env != null && !env.isBlank()
+                ? java.nio.file.Path.of(env) : java.nio.file.Path.of("config", "eval-questions.yml");
+        if (java.nio.file.Files.isRegularFile(own)) {
+            try (InputStream in = java.nio.file.Files.newInputStream(own)) {
+                return new Yaml().load(in);
+            }
+        }
+        try (InputStream in = getClass().getResourceAsStream("/eval/questions.example.yml")) {
             return new Yaml().load(in);
         }
     }

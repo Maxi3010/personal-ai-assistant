@@ -4,5 +4,9 @@ target/
 .env
 backend/config/sources.local.yml
 
-# Lokaler Zugangscode
+# Local settings and personal data: never commit
 backend/config/application-local.yml
+backend/config/*.bak
+backend/config/eval-questions.yml
+*.bak
+AGENTS.local.md

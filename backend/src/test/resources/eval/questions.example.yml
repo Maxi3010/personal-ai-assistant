@@ -1,0 +1,24 @@
+# Example test questions for search and answers.
+# Your real questions go into backend/config/eval-questions.yml (ignored by Git), same format,
+# or point UNIRAG_EVAL_QUESTIONS to a file. This example is only used when neither exists.
+# pages = PDF page index (as in the PDF viewer), NOT the printed page number.
+
+answerable:
+  - id: ml-ensembles
+    question: What is the difference between Random Forest, AdaBoost and Gradient Boosting?
+    file: Lecture_04_Ensembling.pdf
+    pages: [16, 19, 20, 21, 22]
+  - id: db-3nf
+    question: Wann ist eine Relation in der dritten Normalform (3NF)?
+    file: Normalization.pdf
+    pages: [26, 27]
+  # Keyword-style questions: abbreviations and exact technical names.
+  - id: dm-tfidf
+    question: TF-IDF
+    file: BagOfWords.pdf
+    pages: [32, 33]
+
+# Questions with NO evidence in your documents -> expected answer: "no evidence"
+unanswerable:
+  - id: raft
+    question: Wie funktioniert die Leader-Election im Raft-Konsensalgorithmus?
