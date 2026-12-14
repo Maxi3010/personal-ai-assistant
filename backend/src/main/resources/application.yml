@@ -51,6 +51,9 @@ unirag:
     hybrid: false
     # Gewicht der Wortsuche gegenüber der Vektorsuche (1 = gleich stark)
     keyword-weight: 1.0
+  chat:
+    # How much of the earlier conversation goes into the prompt (characters, newest first).
+    history-chars: 6000
   # Eigene Pfade, Quellen und Zugangscode gehören in backend/config/application-local.yml
   # (von Git ignoriert, Vorlage: application-local.example.yml). Die Werte hier sind nur Beispiele.
   # Formate: pdf (Seite), pptx (Folie), docx/txt/md/R/Rmd/py/java/sql/c/h/tex (Abschnitt), ipynb (Zellen).
