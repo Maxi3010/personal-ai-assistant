@@ -38,10 +38,12 @@ public class IngestionService {
 
     private final VectorStore vectorStore;
     private final UniRagProperties props;
+    private final GitHubImporter github;
 
-    public IngestionService(VectorStore vectorStore, UniRagProperties props) {
+    public IngestionService(VectorStore vectorStore, UniRagProperties props, GitHubImporter github) {
         this.vectorStore = vectorStore;
         this.props = props;
+        this.github = github;
     }
 
     /**
@@ -84,6 +86,20 @@ public class IngestionService {
             } catch (Exception | LinkageError e) {
                 log.warn("[{}/{}] Fehler bei {}: {}", i, all.size(), rel, e.toString());
                 errors.add(rel + ": " + e.getMessage());
+            }
+        }
+        for (UniRagProperties.Source s : props.sources()) {
+            if (!s.isGitHub()) {
+                continue;
+            }
+            try {
+                GitHubImporter.Result r = github.importUser(s);
+                chunks += r.chunks();
+                byType.merge("github", r.repos(), Integer::sum);
+                errors.addAll(r.errors());
+            } catch (RuntimeException e) {
+                log.warn("GitHub import for {} failed: {}", s.github(), e.toString());
+                errors.add("GitHub " + s.github() + ": " + e.getMessage());
             }
         }
         long seconds = (System.nanoTime() - t0) / 1_000_000_000L;
