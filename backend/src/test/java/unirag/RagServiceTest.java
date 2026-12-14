@@ -41,7 +41,8 @@ class RagServiceTest {
 
     private static UniRagProperties props(boolean hybrid, double keywordWeight) {
         return new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45, hybrid, keywordWeight), "/tmp",
-                List.of(new UniRagProperties.Source("x", "Machine Learning", "4", false, List.of())));
+                List.of(new UniRagProperties.Source("x", "Machine Learning", "4", false, List.of()),
+                        new UniRagProperties.Source("y", "Bewerbungen", null, false, List.of(), "Über mich")));
     }
 
     private static Document page(String file, int page, double score) {
@@ -161,7 +162,7 @@ class RagServiceTest {
         when(store.similaritySearch(any(SearchRequest.class)))
                 .thenReturn(List.of())                          // "explain that more simply" alone finds nothing
                 .thenReturn(List.of(page("A.pdf", 3, 0.8)));    // previous question + follow-up does
-        var p = rag.prepare("Erklär das einfacher", null, "Was ist Bagging? Erklär das einfacher");
+        var p = rag.prepare("Erklär das einfacher", null, null, "Was ist Bagging? Erklär das einfacher");
         assertThat(p.hasSources()).isTrue();
         assertThat(p.userPrompt()).contains("[1] Machine Learning, A.pdf").endsWith("Frage: Erklär das einfacher");
     }
@@ -176,5 +177,34 @@ class RagServiceTest {
         assertThat(a.sources()).extracting(RagService.SourceRef::cited).containsExactly(true, false);
         assertThat(RagService.finish("", p).grounded()).isFalse();
         verify(client, never()).prompt();
+    }
+
+    @Test
+    void collectionAndCourseBecomeOneFilter() {
+        when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+        rag.retrieve("x", "Über mich", "Bewerbungen");
+        var captor = org.mockito.ArgumentCaptor.forClass(SearchRequest.class);
+        verify(store).similaritySearch(captor.capture());
+        assertThat(captor.getValue().getFilterExpression().toString())
+                .contains("collection").contains("Über mich").contains("course").contains("Bewerbungen");
+    }
+
+    @Test
+    void unknownCollectionIsRejected() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> rag.retrieve("x", "Geheim", null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void sourcesCarryCollectionAndUrl() {
+        Document readme = Document.builder().id("gh#1").text("Jarvis README").score(0.9)
+                .metadata(Map.of("file", "README.md", "page", 1, "course", "GitHub", "path", "github:Maxi3010/jarvis",
+                        "collection", "Über mich", "url", "https://github.com/Maxi3010/jarvis"))
+                .build();
+        when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(readme, page("A.pdf", 1, 0.5)));
+        var p = rag.prepare("Jarvis?", null);
+        assertThat(p.sources().get(0).collection()).isEqualTo("Über mich");
+        assertThat(p.sources().get(0).url()).isEqualTo("https://github.com/Maxi3010/jarvis");
+        assertThat(p.sources().get(1).collection()).isEqualTo("Studium");    // old passage without collection
     }
 }

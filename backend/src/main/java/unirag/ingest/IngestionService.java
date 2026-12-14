@@ -109,6 +109,7 @@ public class IngestionService {
             meta.put("file", file.getFileName().toString());
             meta.put("path", relPath);
             meta.put("course", sf.course());
+            meta.put("collection", sf.collection());
             meta.put("semester", sf.semester() == null ? "" : sf.semester());
             meta.put("unit", c.unit());
             meta.put("page", c.number());

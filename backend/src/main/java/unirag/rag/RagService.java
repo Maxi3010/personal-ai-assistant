@@ -65,7 +65,14 @@ public class RagService {
 
     /** Eine Quelle. {@code unit} = Seite, Folie, Abschnitt oder Zelle; {@code page}..{@code pageEnd} die Stelle. */
     public record SourceRef(int n, String course, String file, String path, String unit, int page, int pageEnd,
-                            double score, boolean cited, String snippet) {}
+                            double score, boolean cited, String snippet, String collection, String url) {
+
+        public SourceRef(int n, String course, String file, String path, String unit, int page, int pageEnd,
+                         double score, boolean cited, String snippet) {
+            this(n, course, file, path, unit, page, pageEnd, score, cited, snippet,
+                    UniRagProperties.DEFAULT_COLLECTION, null);
+        }
+    }
 
     public record Answer(String answer, boolean grounded, List<SourceRef> sources) {}
 
@@ -74,15 +81,30 @@ public class RagService {
      * Vektorsuche (Bedeutung) plus Wortsuche (exakte Begriffe), per Reciprocal Rank Fusion gemischt.
      */
     public List<Document> retrieve(String question, String course) {
+        return retrieve(question, null, course);
+    }
+
+    /**
+     * Search within a collection and/or course; {@code null} means no restriction.
+     * Unknown collections or courses are rejected (they come from the client).
+     */
+    public List<Document> retrieve(String question, String collection, String course) {
         int topK = props.retrieval().topK();
         boolean hybrid = props.retrieval().hybrid();
-        String filter = null;
+        List<String> conditions = new ArrayList<>();
+        if (collection != null && !collection.isBlank()) {
+            if (!props.collections().containsKey(collection)) {
+                throw new IllegalArgumentException("Unbekannte Sammlung: " + collection);
+            }
+            conditions.add("collection == '" + collection.replace("'", "") + "'");
+        }
         if (course != null && !course.isBlank()) {
             if (!props.courses().contains(course)) {
                 throw new IllegalArgumentException("Unbekannte Lehrveranstaltung: " + course);
             }
-            filter = "course == '" + course.replace("'", "") + "'";
+            conditions.add("course == '" + course.replace("'", "") + "'");
         }
+        String filter = conditions.isEmpty() ? null : String.join(" && ", conditions);
         var req = SearchRequest.builder()
                 .query(question)
                 .topK(hybrid ? topK * 2 : topK)
@@ -95,11 +117,13 @@ public class RagService {
             return byMeaning;
         }
 
-        List<KeywordSearch.Hit> keywordHits = keywordSearch.search(question, filter == null ? null : course, topK * 2);
+        List<KeywordSearch.Hit> keywordHits = keywordSearch.search(question, blankToNull(course), topK * 2);
         // Ohne Vektor-Treffer zählen nur Stellen, die alle Suchbegriffe enthalten.
         // Sonst würde ein einzelnes häufiges Wort jede Frage "belegen".
         List<Document> byWords = keywordHits.stream()
                 .filter(h -> !byMeaning.isEmpty() || h.allTerms())
+                .filter(h -> collection == null || collection.isBlank()
+                        || collection.equals(collectionOf(h.document())))
                 .map(KeywordSearch.Hit::document)
                 .toList();
         return fuse(byMeaning, byWords, props.retrieval().keywordWeight(), topK);
@@ -147,7 +171,7 @@ public class RagService {
 
     /** Searches for the question and builds the prompt with numbered sources. */
     public Prepared prepare(String question, String course) {
-        return prepare(question, course, null);
+        return prepare(question, null, course, null);
     }
 
     /**
@@ -155,10 +179,10 @@ public class RagService {
      * searches again with {@code fallbackQuery} (in a chat: the previous question plus this one),
      * so follow-ups like "explain that more simply" still find their passages.
      */
-    public Prepared prepare(String question, String course, String fallbackQuery) {
-        List<Document> hits = retrieve(question, course);
+    public Prepared prepare(String question, String collection, String course, String fallbackQuery) {
+        List<Document> hits = retrieve(question, collection, course);
         if (hits.isEmpty() && fallbackQuery != null && !fallbackQuery.isBlank()) {
-            hits = retrieve(fallbackQuery, course);
+            hits = retrieve(fallbackQuery, collection, course);
         }
         if (hits.isEmpty()) {
             return new Prepared(List.of(), List.of(), null);
@@ -224,9 +248,21 @@ public class RagService {
                     toInt(d.getMetadata().getOrDefault("page_end", d.getMetadata().get("page"))),
                     d.getScore() == null ? 0 : d.getScore(),
                     cited.contains(i + 1),
-                    text.length() > 280 ? text.substring(0, 280) + "…" : text));
+                    text.length() > 280 ? text.substring(0, 280) + "…" : text,
+                    collectionOf(d),
+                    d.getMetadata().get("url") == null ? null : d.getMetadata().get("url").toString()));
         }
         return refs;
+    }
+
+    /** Passages imported before collections existed belong to the default collection. */
+    static String collectionOf(Document d) {
+        Object c = d.getMetadata().get("collection");
+        return c == null ? UniRagProperties.DEFAULT_COLLECTION : c.toString();
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     private static String unit(Document d) {
