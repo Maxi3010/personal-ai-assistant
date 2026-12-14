@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Uni-RAG Architektur</title>
-<meta name="claude:search" content="Architekturübersicht für einen RAG-Assistenten über eigene Studienunterlagen. Ein Diagramm zeigt den Frage-Pfad vom Handy über Spring Boot, Vektorsuche und Sprachmodell zurück zur Antwort mit Seitenzitat sowie den Import-Pfad für PDFs. Darunter Bausteine, zwei Betriebsmodi, Prüfplan und nächste Schritte. Technisches Systemdiagramm im Stil einer Leitwarte.">
+<title>Virtual Assistant Architektur</title>
+<meta name="claude:search" content="Architekturübersicht für Maximilians persönlichen KI-Assistenten (Virtual Assistant), dessen erste Sammlung die eigenen Studienunterlagen sind. Ein Diagramm zeigt den Frage-Pfad vom Handy über Spring Boot, Vektorsuche und Sprachmodell zurück zur Antwort mit Seitenzitat sowie den Import-Pfad für PDFs. Darunter Bausteine, zwei Betriebsmodi, Prüfplan und nächste Schritte. Technisches Systemdiagramm im Stil einer Leitwarte.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -68,11 +68,11 @@ ol.steps li{margin-bottom:8px}
  <div class="wrap">
   <div class="head">
    <div>
-    <h1>Uni-RAG: Fragen an dein Studium, Antworten mit Seitenzahl</h1>
-    <p class="lead">Alles läuft auf deinem Laptop. Nur wenn du das Claude-Profil nutzt, verlassen pro Frage die sechs gefundenen Seiten den Laptop (rote Linie). Findet die Suche nichts Passendes, sagt die App „kein Beleg“, ohne das Sprachmodell überhaupt zu fragen.</p>
+    <h1>Virtual Assistant: dein persönlicher KI-Assistent, Antworten mit Beleg</h1>
+    <p class="lead">Erste Sammlung ist dein ganzes Studium, weitere Sammlungen, Lern-Skills (/tutor, /quiz, /karteikarten), Chat-Verlauf und die Anbindung an Jarvis folgen. Alles läuft auf deinem Laptop. Nur wenn du das Claude-Profil nutzt, verlassen pro Frage die sechs gefundenen Seiten den Laptop (rote Linie). Findet die Suche nichts Passendes, sagt die App „kein Beleg“, ohne das Sprachmodell überhaupt zu fragen.</p>
    </div>
    <div class="figs" aria-label="Kennzahlen des ersten Umfangs">
-    <div><b>3</b><span>Quellen im 1. Umfang</span></div>
+    <div><b>659</b><span>Dateien im Studium</span></div>
     <div><b>1 Seite</b><span>= 1 Chunk = 1 Zitat</span></div>
     <div><b>Top 6</b><span>Seiten pro Frage</span></div>
    </div>
@@ -227,10 +227,10 @@ ol.steps li{margin-bottom:8px}
   <div>
    <h2>Nächste Schritte</h2>
    <ol class="steps">
-    <li>Lokal starten: Docker, Ollama, <code>/api/ingest</code>, erste Demo-Frage.</li>
-    <li>Testfragen laufen lassen und Schwelle 0,45 nachjustieren.</li>
-    <li>Hybrid-Suche mit Postgres-Volltext ergänzen.</li>
-    <li>pptx, Notebooks und weitere Semester importieren.</li>
+    <li>Sammlungen: weitere Quellen neben dem Studium, Filter in der App.</li>
+    <li>Lern-Skills als Markdown: <code>/tutor</code>, <code>/quiz</code>, <code>/karteikarten</code>.</li>
+    <li>Chat-Verlauf.</li>
+    <li>Anbindung an Jarvis (REST oder MCP), Fragen per Sprache.</li>
     <li>Zugriff von unterwegs, z. B. über Tailscale statt offenem Port.</li>
    </ol>
   </div>
