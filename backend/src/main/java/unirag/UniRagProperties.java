@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import unirag.ingest.SourceScanner;
 
@@ -22,6 +23,7 @@ public record UniRagProperties(
      */
     public record Retrieval(int topK, double minSimilarity, Boolean hybrid, Double keywordWeight) {
 
+        @ConstructorBinding
         public Retrieval {
             hybrid = hybrid != null && hybrid;
             keywordWeight = keywordWeight == null ? 1.0 : keywordWeight;
