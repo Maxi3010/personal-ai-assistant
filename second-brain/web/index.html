@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Second Brain · Personal Assistant</title>
+  <link rel="stylesheet" href="/style.css"><script defer src="/notebook.js"></script>
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="19" stroke-dasharray="25 4.845"/><circle cx="21" cy="21" r="14" stroke-width="3" stroke-dasharray="5 2.33"/><circle cx="21" cy="21" r="8"/><circle cx="21" cy="21" r="4" fill="#ffbf65" stroke="none"/></svg>
+  <span class="brand">Personal Assistant</span><span class="slash">/</span><h1>Second Brain</h1>
+  <button id="openMarket" hidden>Marktvergleich</button><span id="mode">Lokal</span>
+</header>
+<div id="alert" role="alert" hidden></div>
+<main>
+  <aside class="library">
+    <button id="create" class="primary"><span>＋</span> Neue Notiz</button>
+    <div class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
+    <input id="query" type="search" aria-label="Notizen durchsuchen" placeholder="Notizen durchsuchen" maxlength="256"></div>
+    <h2><span id="listTitle">Zuletzt bearbeitet</span><span id="total"></span></h2>
+    <nav id="results" aria-label="Notizen"></nav>
+    <button id="more" class="subtle" hidden>Weitere laden</button>
+  </aside>
+  <section class="workspace">
+    <form id="edit">
+      <div class="row"><button id="back" type="button" class="subtle">‹ Notizen</button>
+        <small id="edited">Neue Notiz</small><button id="save" class="primary">Speichern</button>
+      </div>
+      <input id="title" placeholder="Titel deiner Idee" required maxlength="160" aria-label="Titel">
+      <textarea id="body" placeholder="Was möchtest du festhalten?" required maxlength="20000" aria-label="Notiztext"></textarea>
+      <label>Schlagwörter<input id="tags" placeholder="Mit Komma trennen" maxlength="980"></label>
+      <label>Quelle<input id="source" placeholder="Optional, z. B. Buchtitel und Seite" maxlength="300"></label>
+      <div class="row status"><span id="status" role="status"></span><span>Strg + S</span></div>
+    </form>
+  </section>
+  <aside class="connections">
+    <h2>Verknüpfungen <span id="count">0</span></h2>
+    <svg id="map" viewBox="0 0 280 230" role="img" aria-label="Karte der verknüpften Notizen"></svg>
+    <div id="linked"></div>
+    <p id="guide">Speichere zuerst eine Notiz. Danach kannst du sie mit anderen verbinden.</p>
+    <button id="join" disabled>＋ Notiz verknüpfen</button>
+  </aside>
+</main>
+<dialog id="picker">
+  <div class="row"><h3>Notiz verknüpfen</h3><button id="close" aria-label="Schließen">✕</button></div>
+  <input id="filter" type="search" placeholder="Nach Titel, Text oder Schlagwort suchen" aria-label="Verknüpfung suchen" maxlength="256">
+  <div id="matches"></div>
+</dialog>
+<dialog id="market">
+  <div class="row"><h3>Marktvergleich</h3><button id="closeMarket" aria-label="Marktvergleich schließen">✕</button></div>
+  <p>Erfasse Kennzahlen aus deinen Quellen. Verglichen werden jeweils zwei aufeinanderfolgende Werte desselben Unternehmens mit gleicher Kennzahl und Einheit.</p>
+  <details id="entryPanel">
+    <summary>＋ Messwert eintragen</summary>
+    <form id="observation">
+      <label>Unternehmen<input name="company" required maxlength="160" placeholder="z. B. Musterfirma"></label>
+      <label>Kennzahl<input name="metric" required maxlength="120" placeholder="z. B. Abo-Preis"></label>
+      <label>Einheit<input name="unit" required maxlength="48" placeholder="z. B. EUR/Monat"></label>
+      <label>Stichtag<input name="observed_on" type="date" required></label>
+      <label>Wert<input name="amount" inputmode="decimal" maxlength="32" required placeholder="z. B. 19,90"></label>
+      <label>Quelle<input name="source" required maxlength="600" placeholder="URL oder Dokument, Seite"></label>
+      <label class="attached"><input type="checkbox" name="attach">Mit geöffneter Notiz verknüpfen</label>
+      <button class="primary" type="submit">Wert speichern</button>
+    </form>
+  </details>
+  <div class="filters">
+    <select id="measure" aria-label="Kennzahl und Einheit"><option value="">Alle Kennzahlen</option></select>
+    <select id="business" aria-label="Unternehmen"><option value="">Alle Unternehmen</option></select>
+    <label class="attached"><input type="checkbox" id="timeline">Verlauf</label>
+  </div>
+  <div id="marketStatus" role="status"></div>
+  <div id="values"></div>
+</dialog>
+</body></html>
