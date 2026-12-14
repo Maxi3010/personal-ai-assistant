@@ -14,6 +14,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import reactor.core.publisher.Flux;
@@ -43,12 +44,28 @@ public class RagService {
                und sonst nichts.
             5. Antworte in der Sprache der Frage, knapp und präzise.
             6. Im Chat beziehen sich die Quellennummern immer nur auf die Quellen der aktuellen Frage.
+            7. Eine Bewerbung belegt keine Anstellung, keine aktuelle Bewerbung und keinen Abschluss.
+               Ein Lebenslauf beschreibt den Stand des Dokuments. Wörter wie „heute“ oder „derzeit“ darin
+               belegen nicht, dass die Tätigkeit jetzt noch läuft. Sprich von den dort genannten Stationen.
+               Unterscheide geplante Abschlüsse von tatsächlich erworbenen. Chatverlauf ist kein Beleg.
             """.formatted(NO_SOURCE);
+
+    private static final Pattern PROFILE = Pattern.compile(
+            "(?iu)(wer bin ich|was (?:wei(?:ß|ss)|kennst) du über mich|erzähl(?:e)? mir (?:etwas )?über mich"
+            + "|who am i|what do you know about me|tell me about myself)[?!. ]*");
+    private static final String PROFILE_QUERY = "Lebenslauf Ausbildung Berufserfahrung Studium Kenntnisse Profil";
 
     private static final Pattern CITATION = Pattern.compile("\\[(\\d+)]");
 
     /** Üblicher Dämpfungswert der Reciprocal Rank Fusion. */
     static final int RRF_K = 60;
+
+    // A reviewed answer is local configuration, pinned to the content hash of the CV.
+    @Value("${assistant-profile.doc-id:}")
+    private String profileDocId = "";
+
+    @Value("${assistant-profile.summary-de:}")
+    private String profileSummary = "";
 
     private final VectorStore vectorStore;
     private final KeywordSearch keywordSearch;
@@ -163,7 +180,11 @@ public class RagService {
      * Retrieved passages for one question, numbered [1]..[n], plus the user prompt that carries them.
      * {@code hits} is empty when nothing is similar enough: then the model must not be asked.
      */
-    public record Prepared(List<Document> hits, List<SourceRef> sources, String userPrompt) {
+    public record Prepared(List<Document> hits, List<SourceRef> sources, String userPrompt, String reviewedAnswer) {
+        public Prepared(List<Document> hits, List<SourceRef> sources, String userPrompt) {
+            this(hits, sources, userPrompt, null);
+        }
+
         public boolean hasSources() {
             return !hits.isEmpty();
         }
@@ -180,12 +201,32 @@ public class RagService {
      * so follow-ups like "explain that more simply" still find their passages.
      */
     public Prepared prepare(String question, String collection, String course, String fallbackQuery) {
-        List<Document> hits = retrieve(question, collection, course);
-        if (hits.isEmpty() && fallbackQuery != null && !fallbackQuery.isBlank()) {
+        // Short identity questions embed poorly. Prefer the curated CV only inside the requested scope.
+        boolean profile = PROFILE.matcher(question.strip()).matches()
+                && (collection == null || collection.isBlank() || "Über mich".equals(collection))
+                && (course == null || course.isBlank() || "Lebenslauf".equals(course))
+                && props.collections().getOrDefault("Über mich", List.of()).contains("Lebenslauf");
+        List<Document> hits = profile ? retrieve(PROFILE_QUERY, "Über mich", "Lebenslauf")
+                : retrieve(question, collection, course);
+        if (!profile && hits.isEmpty() && fallbackQuery != null && !fallbackQuery.isBlank()) {
             hits = retrieve(fallbackQuery, collection, course);
         }
         if (hits.isEmpty()) {
             return new Prepared(List.of(), List.of(), null);
+        }
+        if (profile) {
+            hits = hits.stream().filter(d -> "Über mich".equals(collectionOf(d))
+                    && "Lebenslauf".equals(d.getMetadata().get("course"))).toList();
+            if (hits.isEmpty()) return new Prepared(List.of(), List.of(), null);
+        }
+        if (profile && !profileDocId.isBlank() && !profileSummary.isBlank()
+                && question.strip().matches("(?isu)^(wer |was |erzähl).*")) {
+            for (Document hit : hits) {
+                if (profileDocId.equals(hit.getMetadata().get("doc_id")) && toInt(hit.getMetadata().get("page")) == 1) {
+                    var evidence = List.of(hit);
+                    return new Prepared(evidence, sourceRefs(evidence, Set.of()), question, profileSummary);
+                }
+            }
         }
         StringBuilder context = new StringBuilder("Quellen:\n");
         for (int i = 0; i < hits.size(); i++) {
@@ -194,11 +235,16 @@ public class RagService {
                     .formatted(i + 1, d.getMetadata().get("course"), d.getMetadata().get("file"),
                             unit(d), d.getMetadata().get("page"), d.getText()));
         }
+        if (profile) {
+            context.append("\nFasse das Profil in zwei oder drei Sätzen zusammen. Nenne nur Belegtes aus dem "
+                    + "Lebenslauf. Vermeide Kontaktangaben und unbestätigte Aussagen zum aktuellen Status.\n");
+        }
         return new Prepared(hits, sourceRefs(hits, Set.of()), context + "\n---\nFrage: " + question);
     }
 
     /** Streams the answer token by token. {@code history} = earlier turns of the chat, oldest first. */
     public Flux<String> stream(Prepared prepared, List<Message> history) {
+        if (prepared.reviewedAnswer() != null) return Flux.just(prepared.reviewedAnswer());
         return chatClient.prompt()
                 .messages(history)
                 .user(prepared.userPrompt())
@@ -213,6 +259,7 @@ public class RagService {
             // No hit above the threshold -> do not even ask the LLM.
             return new Answer(NO_SOURCE, false, List.of());
         }
+        if (prepared.reviewedAnswer() != null) return finish(prepared.reviewedAnswer(), prepared);
         String answer = chatClient.prompt()
                 .user(prepared.userPrompt())
                 .call()

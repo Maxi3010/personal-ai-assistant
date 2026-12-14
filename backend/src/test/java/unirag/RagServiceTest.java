@@ -42,7 +42,8 @@ class RagServiceTest {
     private static UniRagProperties props(boolean hybrid, double keywordWeight) {
         return new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45, hybrid, keywordWeight), "/tmp",
                 List.of(new UniRagProperties.Source("x", "Machine Learning", "4", false, List.of()),
-                        new UniRagProperties.Source("y", "Bewerbungen", null, false, List.of(), "Über mich")));
+                        new UniRagProperties.Source("y", "Bewerbungen", null, false, List.of(), "Über mich"),
+                        new UniRagProperties.Source("cv", "Lebenslauf", null, false, List.of(), "Über mich")));
     }
 
     private static Document page(String file, int page, double score) {
@@ -206,5 +207,48 @@ class RagServiceTest {
         assertThat(p.sources().get(0).collection()).isEqualTo("Über mich");
         assertThat(p.sources().get(0).url()).isEqualTo("https://github.com/Maxi3010/jarvis");
         assertThat(p.sources().get(1).collection()).isEqualTo("Studium");    // old passage without collection
+    }
+
+    @Test
+    void identityUsesCuratedCvAndKeepsOriginalQuestion() {
+        var cv = Document.builder().id("cv").text("Informatik").score(0.52)
+                .metadata(Map.of("collection", "Über mich", "course", "Lebenslauf", "file", "CV.pdf",
+                        "path", "CV.pdf", "page", 1)).build();
+        when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(page("noise", 1, .9), cv));
+        var prepared = rag.prepare("Wer bin ich?", "Über mich", null, null);
+        assertThat(prepared.hits()).containsExactly(cv);
+        assertThat(prepared.userPrompt()).contains("Lebenslauf").endsWith("Frage: Wer bin ich?");
+        var request = org.mockito.ArgumentCaptor.forClass(SearchRequest.class);
+        verify(store).similaritySearch(request.capture());
+        assertThat(request.getValue().getQuery()).contains("Lebenslauf");
+        assertThat(request.getValue().getFilterExpression().toString()).contains("Über mich", "Lebenslauf");
+    }
+
+    @Test
+    void identityRespectsASelectedCourseAndDoesNotFallbackToOldApplications() {
+        when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+        assertThat(rag.prepare("wer bin ich", null, null, "Alte Bewerbung").hasSources()).isFalse();
+        rag.prepare("Wer bin ich?", "Studium", "Machine Learning", null);
+        var request = org.mockito.ArgumentCaptor.forClass(SearchRequest.class);
+        verify(store, org.mockito.Mockito.times(2)).similaritySearch(request.capture());
+        assertThat(request.getValue().getFilterExpression().toString()).contains("Studium", "Machine Learning")
+                .doesNotContain("Lebenslauf");
+    }
+
+    @Test
+    void reviewedProfileRequiresMatchingCvAndWorksForChatAndSingleQuestions() {
+        var cv = Document.builder().id("cv").text("Informatik").score(0.52)
+                .metadata(Map.of("collection", "Über mich", "course", "Lebenslauf", "file", "CV.pdf",
+                        "doc_id", "hash", "path", "CV.pdf", "page", 1)).build();
+        when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(cv));
+        org.springframework.test.util.ReflectionTestUtils.setField(rag, "profileDocId", "hash");
+        org.springframework.test.util.ReflectionTestUtils.setField(rag, "profileSummary", "Geprüft [1].");
+        var p = rag.prepare("Wer bin ich?", "Über mich", null, null);
+        assertThat(rag.stream(p, List.of()).blockFirst()).isEqualTo("Geprüft [1].");
+        assertThat(rag.ask("wer bin ich", null).sources().getFirst().cited()).isTrue();
+        verify(client, never()).prompt();
+        assertThat(rag.prepare("Who am I?", null).reviewedAnswer()).isNull();
+        org.springframework.test.util.ReflectionTestUtils.setField(rag, "profileDocId", "old-hash");
+        assertThat(rag.prepare("Wer bin ich?", null).reviewedAnswer()).isNull();
     }
 }
