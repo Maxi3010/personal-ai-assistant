@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------
-# Uni-RAG Grundkonfiguration
+# Personal Assistant base configuration
 # Antwortmodell wählen über Profil:
 #   local   -> alles lokal über Ollama                  [Standard]
 #   claude  -> Claude-API (braucht ANTHROPIC_API_KEY)

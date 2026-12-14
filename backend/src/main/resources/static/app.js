@@ -1,4 +1,4 @@
-// Virtual Assistant web app (phone + PC). No framework, so nothing needs to be built.
+// Personal Assistant web app (phone + PC). No framework, so nothing needs to be built.
 // Chats are stored on the server; answers arrive as Server-Sent Events read via fetch.
 const $ = (s) => document.querySelector(s);
 const chatEl = $('#chat'), form = $('#ask'), q = $('#question'), send = $('#send'), courseSel = $('#course');
