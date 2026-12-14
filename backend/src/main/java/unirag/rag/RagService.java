@@ -10,10 +10,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
+
+import reactor.core.publisher.Flux;
 
 import unirag.UniRagProperties;
 
@@ -29,7 +32,7 @@ public class RagService {
             "In deinen Unterlagen habe ich dazu keinen ausreichenden Beleg gefunden.";
 
     private static final String SYSTEM_PROMPT = """
-            Du bist ein Lernassistent für die Studienunterlagen von Maximilian.
+            Du bist Maximilians persönlicher Assistent und beantwortest Fragen zu seinen Unterlagen.
             Regeln:
             1. Antworte ausschließlich auf Basis der nummerierten Quellen unten. Kein Allgemeinwissen ergänzen.
             2. Belege jede Aussage mit der Quellennummer in eckigen Klammern, z. B. [2].
@@ -39,6 +42,7 @@ public class RagService {
                "%s"
                und sonst nichts.
             5. Antworte in der Sprache der Frage, knapp und präzise.
+            6. Im Chat beziehen sich die Quellennummern immer nur auf die Quellen der aktuellen Frage.
             """.formatted(NO_SOURCE);
 
     private static final Pattern CITATION = Pattern.compile("\\[(\\d+)]");
@@ -131,13 +135,34 @@ public class RagService {
                 .toList();
     }
 
-    public Answer ask(String question, String course) {
-        List<Document> hits = retrieve(question, course);
-        if (hits.isEmpty()) {
-            // Kein Treffer über der Schwelle -> gar nicht erst das LLM fragen.
-            return new Answer(NO_SOURCE, false, List.of());
+    /**
+     * Retrieved passages for one question, numbered [1]..[n], plus the user prompt that carries them.
+     * {@code hits} is empty when nothing is similar enough: then the model must not be asked.
+     */
+    public record Prepared(List<Document> hits, List<SourceRef> sources, String userPrompt) {
+        public boolean hasSources() {
+            return !hits.isEmpty();
         }
+    }
 
+    /** Searches for the question and builds the prompt with numbered sources. */
+    public Prepared prepare(String question, String course) {
+        return prepare(question, course, null);
+    }
+
+    /**
+     * Like {@link #prepare(String, String)}, but if the question alone finds nothing,
+     * searches again with {@code fallbackQuery} (in a chat: the previous question plus this one),
+     * so follow-ups like "explain that more simply" still find their passages.
+     */
+    public Prepared prepare(String question, String course, String fallbackQuery) {
+        List<Document> hits = retrieve(question, course);
+        if (hits.isEmpty() && fallbackQuery != null && !fallbackQuery.isBlank()) {
+            hits = retrieve(fallbackQuery, course);
+        }
+        if (hits.isEmpty()) {
+            return new Prepared(List.of(), List.of(), null);
+        }
         StringBuilder context = new StringBuilder("Quellen:\n");
         for (int i = 0; i < hits.size(); i++) {
             Document d = hits.get(i);
@@ -145,22 +170,47 @@ public class RagService {
                     .formatted(i + 1, d.getMetadata().get("course"), d.getMetadata().get("file"),
                             unit(d), d.getMetadata().get("page"), d.getText()));
         }
+        return new Prepared(hits, sourceRefs(hits, Set.of()), context + "\n---\nFrage: " + question);
+    }
 
+    /** Streams the answer token by token. {@code history} = earlier turns of the chat, oldest first. */
+    public Flux<String> stream(Prepared prepared, List<Message> history) {
+        return chatClient.prompt()
+                .messages(history)
+                .user(prepared.userPrompt())
+                .stream()
+                .content();
+    }
+
+    /** Single question without history (used by /api/ask and the eval). */
+    public Answer ask(String question, String course) {
+        Prepared prepared = prepare(question, course);
+        if (!prepared.hasSources()) {
+            // No hit above the threshold -> do not even ask the LLM.
+            return new Answer(NO_SOURCE, false, List.of());
+        }
         String answer = chatClient.prompt()
-                .user(context + "\n---\nFrage: " + question)
+                .user(prepared.userPrompt())
                 .call()
                 .content();
-        if (answer == null) {
+        return finish(answer, prepared);
+    }
+
+    /** Marks which sources the answer cites and whether it is grounded at all. */
+    public static Answer finish(String answer, Prepared prepared) {
+        if (answer == null || answer.isBlank()) {
             answer = NO_SOURCE;
         }
-
         Set<Integer> cited = new HashSet<>();
         Matcher m = CITATION.matcher(answer);
         while (m.find()) {
             cited.add(Integer.parseInt(m.group(1)));
         }
         boolean grounded = !answer.strip().startsWith(NO_SOURCE) && !cited.isEmpty();
+        return new Answer(answer, grounded, sourceRefs(prepared.hits(), cited));
+    }
 
+    private static List<SourceRef> sourceRefs(List<Document> hits, Set<Integer> cited) {
         List<SourceRef> refs = new ArrayList<>();
         for (int i = 0; i < hits.size(); i++) {
             Document d = hits.get(i);
@@ -176,7 +226,7 @@ public class RagService {
                     cited.contains(i + 1),
                     text.length() > 280 ? text.substring(0, 280) + "…" : text));
         }
-        return new Answer(answer, grounded, refs);
+        return refs;
     }
 
     private static String unit(Document d) {

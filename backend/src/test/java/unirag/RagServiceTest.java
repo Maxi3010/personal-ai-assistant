@@ -155,4 +155,26 @@ class RagServiceTest {
     void hybridIsOffByDefault() {
         assertThat(new UniRagProperties.Retrieval(6, 0.45).hybrid()).isFalse();
     }
+
+    @Test
+    void followUpFallsBackToPreviousQuestion() {
+        when(store.similaritySearch(any(SearchRequest.class)))
+                .thenReturn(List.of())                          // "explain that more simply" alone finds nothing
+                .thenReturn(List.of(page("A.pdf", 3, 0.8)));    // previous question + follow-up does
+        var p = rag.prepare("Erklär das einfacher", null, "Was ist Bagging? Erklär das einfacher");
+        assertThat(p.hasSources()).isTrue();
+        assertThat(p.userPrompt()).contains("[1] Machine Learning, A.pdf").endsWith("Frage: Erklär das einfacher");
+    }
+
+    @Test
+    void finishMarksCitationsWithoutCallingTheModel() {
+        when(store.similaritySearch(any(SearchRequest.class)))
+                .thenReturn(List.of(page("A.pdf", 3, 0.8), page("B.pdf", 7, 0.6)));
+        var p = rag.prepare("Was ist Bagging?", null);
+        var a = RagService.finish("Bagging zieht Stichproben [1].", p);
+        assertThat(a.grounded()).isTrue();
+        assertThat(a.sources()).extracting(RagService.SourceRef::cited).containsExactly(true, false);
+        assertThat(RagService.finish("", p).grounded()).isFalse();
+        verify(client, never()).prompt();
+    }
 }
