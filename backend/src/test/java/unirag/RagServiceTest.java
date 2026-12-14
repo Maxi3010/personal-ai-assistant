@@ -36,11 +36,11 @@ class RagServiceTest {
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.defaultSystem(anyString())).thenReturn(builder);
         when(builder.build()).thenReturn(client);
-        rag = new RagService(store, keywords, builder, props(true));
+        rag = new RagService(store, keywords, builder, props(true, 1.0));
     }
 
-    private static UniRagProperties props(boolean hybrid) {
-        return new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45, hybrid), "/tmp",
+    private static UniRagProperties props(boolean hybrid, double keywordWeight) {
+        return new UniRagProperties("", new UniRagProperties.Retrieval(6, 0.45, hybrid, keywordWeight), "/tmp",
                 List.of(new UniRagProperties.Source("x", "Machine Learning", "4", false, List.of())));
     }
 
@@ -124,7 +124,7 @@ class RagServiceTest {
         ChatClient.Builder builder = mock(ChatClient.Builder.class);
         when(builder.defaultSystem(anyString())).thenReturn(builder);
         when(builder.build()).thenReturn(client);
-        var vectorOnly = new RagService(store, keywords, builder, props(false));
+        var vectorOnly = new RagService(store, keywords, builder, props(false, 1.0));
         when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(page("A.pdf", 1, 0.8)));
         assertThat(ids(vectorOnly.retrieve("x", null))).containsExactly("A.pdf#1");
         verify(keywords, never()).search(anyString(), any(), anyInt());
@@ -135,5 +135,24 @@ class RagServiceTest {
         when(store.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
         rag.retrieve("x", "Machine Learning");
         verify(keywords).search("x", "Machine Learning", 12);
+    }
+
+    @Test
+    void lowerKeywordWeightKeepsVectorOrder() {
+        ChatClient.Builder builder = mock(ChatClient.Builder.class);
+        when(builder.defaultSystem(anyString())).thenReturn(builder);
+        when(builder.build()).thenReturn(client);
+        var weighted = new RagService(store, keywords, builder, props(true, 0.3));
+        when(store.similaritySearch(any(SearchRequest.class)))
+                .thenReturn(List.of(page("A.pdf", 1, 0.8), page("B.pdf", 2, 0.7)));
+        when(keywords.search(anyString(), any(), anyInt()))
+                .thenReturn(List.of(word("C.pdf", 5, true), word("B.pdf", 2, true)));
+        // Mit Gewicht 1 läge C (Platz 1 der Wortsuche) gleichauf mit A; mit 0,3 bleibt A vorne.
+        assertThat(ids(weighted.retrieve("x", null))).containsExactly("B.pdf#2", "A.pdf#1", "C.pdf#5");
+    }
+
+    @Test
+    void hybridIsOffByDefault() {
+        assertThat(new UniRagProperties.Retrieval(6, 0.45).hybrid()).isFalse();
     }
 }

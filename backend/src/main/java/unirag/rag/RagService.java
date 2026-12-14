@@ -98,21 +98,30 @@ public class RagService {
                 .filter(h -> !byMeaning.isEmpty() || h.allTerms())
                 .map(KeywordSearch.Hit::document)
                 .toList();
-        return fuse(byMeaning, byWords, topK);
+        return fuse(byMeaning, byWords, props.retrieval().keywordWeight(), topK);
+    }
+
+    /** Aktuelle Sucheinstellungen (für die Eval-Ausgabe). */
+    public UniRagProperties.Retrieval retrievalSettings() {
+        return props.retrieval();
     }
 
     /**
-     * Reciprocal Rank Fusion: jede Liste gibt 1/(60 + Rang), Summen entscheiden.
+     * Gewichtete Reciprocal Rank Fusion: die Vektorsuche gibt 1/(60 + Rang), die Wortsuche
+     * {@code keywordWeight}/(60 + Rang), Summen entscheiden.
      * Bei Dubletten bleibt das Dokument aus der Vektorsuche (es trägt die Ähnlichkeit).
      */
-    static List<Document> fuse(List<Document> byMeaning, List<Document> byWords, int limit) {
+    static List<Document> fuse(List<Document> byMeaning, List<Document> byWords, double keywordWeight, int limit) {
         Map<String, Document> docs = new LinkedHashMap<>();
         Map<String, Double> score = new LinkedHashMap<>();
-        for (List<Document> list : List.of(byMeaning, byWords)) {
+        double[] weights = {1.0, keywordWeight};
+        List<List<Document>> lists = List.of(byMeaning, byWords);
+        for (int l = 0; l < lists.size(); l++) {
+            List<Document> list = lists.get(l);
             for (int rank = 0; rank < list.size(); rank++) {
                 Document d = list.get(rank);
                 docs.putIfAbsent(d.getId(), d);
-                score.merge(d.getId(), 1.0 / (RRF_K + rank + 1), Double::sum);
+                score.merge(d.getId(), weights[l] / (RRF_K + rank + 1), Double::sum);
             }
         }
         return score.entrySet().stream()

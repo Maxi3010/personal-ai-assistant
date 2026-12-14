@@ -17,12 +17,18 @@ public record UniRagProperties(
 
     /**
      * Suche. {@code hybrid}: zusätzlich zur Vektorsuche eine Wortsuche (Postgres-Volltext),
-     * beide Listen werden per Reciprocal Rank Fusion zusammengeführt. Fehlt der Wert, ist sie an.
+     * beide Listen werden per Reciprocal Rank Fusion zusammengeführt. Fehlt der Wert, ist sie aus.
+     * {@code keywordWeight}: Gewicht der Wortsuche in der Fusion (Vektorsuche = 1). Fehlt er, 1.
      */
-    public record Retrieval(int topK, double minSimilarity, Boolean hybrid) {
+    public record Retrieval(int topK, double minSimilarity, Boolean hybrid, Double keywordWeight) {
 
         public Retrieval {
-            hybrid = hybrid == null || hybrid;
+            hybrid = hybrid != null && hybrid;
+            keywordWeight = keywordWeight == null ? 1.0 : keywordWeight;
+        }
+
+        public Retrieval(int topK, double minSimilarity) {
+            this(topK, minSimilarity, null, null);
         }
     }
 
