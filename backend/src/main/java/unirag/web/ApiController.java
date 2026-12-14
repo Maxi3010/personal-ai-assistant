@@ -62,8 +62,11 @@ public class ApiController {
 
     /** Import starten (dauert je nach Umfang einige Minuten). */
     @PostMapping("/ingest")
-    public IngestionService.Report ingest() {
-        return ingestion.ingestAll();
+    public IngestionService.Report ingest(@RequestParam(required = false) String collection) {
+        if (collection != null && !props.collections().containsKey(collection)) {
+            throw new IllegalArgumentException("Unbekannte Sammlung: " + collection);
+        }
+        return ingestion.ingest(collection);
     }
 
     /**

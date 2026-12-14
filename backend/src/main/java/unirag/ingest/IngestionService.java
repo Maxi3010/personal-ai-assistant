@@ -53,10 +53,17 @@ public class IngestionService {
     public record Report(int files, Map<String, Integer> filesByType, int chunks, int skippedDuplicates,
                          int skippedPdfTwins, int skippedEmptyChunks, List<String> errors, long seconds) {}
 
-    public synchronized Report ingestAll() {
+    public Report ingestAll() {
+        return ingest(null);
+    }
+
+    /** Imports only the sources of one collection ({@code null} = everything). */
+    public synchronized Report ingest(String collection) {
         long t0 = System.nanoTime();
         List<String> errors = new ArrayList<>();
-        List<SourceScanner.SourceFile> all = SourceScanner.list(props, errors);
+        List<SourceScanner.SourceFile> all = SourceScanner.list(props, errors).stream()
+                .filter(f -> collection == null || collection.equals(f.collection()))
+                .toList();
         log.info("Import gestartet: {} Dateien gefunden", all.size());
 
         Set<String> seenHashes = new HashSet<>();
@@ -89,7 +96,7 @@ public class IngestionService {
             }
         }
         for (UniRagProperties.Source s : props.sources()) {
-            if (!s.isGitHub()) {
+            if (!s.isGitHub() || (collection != null && !collection.equals(s.collection()))) {
                 continue;
             }
             try {

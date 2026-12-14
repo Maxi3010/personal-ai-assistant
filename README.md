@@ -69,6 +69,8 @@ Then import the documents once (takes a few minutes):
 curl.exe -X POST -H "X-Access-Token: $env:UNIRAG_TOKEN" http://localhost:8080/api/ingest
 ```
 
+To import only one collection (e.g. after adding new sources): `.../api/ingest?collection=About%20me`.
+
 Which folders are imported is set under `unirag.sources` (template: `backend/config/application-local.example.yml`). Each source belongs to a **collection** (default `Studium`); a source can also be a **GitHub user** (`github: <user>`): then the profile and the README of every own repository are imported, no code. With `GITHUB_TOKEN` set, private repositories are included. Passages imported before collections existed are put into `Studium` on startup, no reimport needed.
 
 ## Use
