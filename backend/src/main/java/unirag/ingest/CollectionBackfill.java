@@ -17,10 +17,11 @@ public class CollectionBackfill {
 
     private static final Logger log = LoggerFactory.getLogger(CollectionBackfill.class);
 
+    // metadata is a json column (not jsonb), and JDBC would read the jsonb "?" operator as a parameter.
     static final String SQL = """
             UPDATE vector_store
-            SET metadata = metadata || jsonb_build_object('collection', ?::text)
-            WHERE NOT (metadata ? 'collection')""";
+            SET metadata = (metadata::jsonb || jsonb_build_object('collection', ?::text))::json
+            WHERE NOT jsonb_exists(metadata::jsonb, 'collection')""";
 
     // VectorStore as a dependency: the table must exist before we update it.
     public CollectionBackfill(JdbcTemplate jdbc, VectorStore vectorStore) {
